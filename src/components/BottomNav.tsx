@@ -49,6 +49,13 @@ export default function TopNav() {
           </div>
         </a>
 
+        {email && (
+          <a href="/cuenta" className={`flex flex-col items-center px-3 py-1 rounded-lg transition-colors ${pathname === "/cuenta" ? "text-emerald-400" : "text-zinc-500 hover:text-white"}`}>
+            <User size={20} />
+            <span className="text-[9px] mt-0.5">Cuenta</span>
+          </a>
+        )}
+
         {email ? (
           <button onClick={handleLogout} className="relative group flex flex-col items-center px-3 py-1 rounded-lg text-zinc-500 hover:text-white transition-colors">
             <LogOut size={20} />

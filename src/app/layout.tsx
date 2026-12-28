@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import BottomNav from "@/components/BottomNav";
+import AccesoFamilia from "@/components/AccesoFamilia";
 import NotificacionesSetup from "@/components/NotificacionesSetup";
 
 const geistSans = Geist({
@@ -32,8 +33,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <BottomNav />
-        <NotificacionesSetup />
-        {children}
+        <AccesoFamilia>
+          <NotificacionesSetup />
+          {children}
+        </AccesoFamilia>
       </body>
     </html>
   );

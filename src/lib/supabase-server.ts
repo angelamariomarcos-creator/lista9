@@ -9,16 +9,28 @@ export async function createServerSupabaseClient() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
+        getAll() {
+          return cookieStore.getAll();
         },
-        set(name: string, value: string, options: any) {
-          cookieStore.set({ name, value, ...options });
-        },
-        remove(name: string, options: any) {
-          cookieStore.set({ name, value: "", ...options });
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            cookieStore.set(name, value, options);
+          });
         },
       },
     }
   );
+}
+
+/**
+ * Devuelve el cliente de Supabase solo si quien llama ha iniciado sesión
+ * y pertenece a la familia. Si no, devuelve null.
+ */
+export async function clienteDeLaFamilia() {
+  const supabase = await createServerSupabaseClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+
+  const { data: esFamilia } = await supabase.rpc("es_familia");
+  return esFamilia === true ? supabase : null;
 }

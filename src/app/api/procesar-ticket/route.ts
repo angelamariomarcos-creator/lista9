@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clienteDeLaFamilia } from "@/lib/supabase-server";
 
 export async function POST(request: NextRequest) {
+  if (!(await clienteDeLaFamilia())) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
   const { imageBase64, mediaType } = await request.json();
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {

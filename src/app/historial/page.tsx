@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase';
 import { elegirFraseSinRepetir } from '@/lib/frases';
+import { notificarProducto } from '@/lib/notificar';
 import SeniorRexReaction from '@/components/SeniorRexReaction';
 
 type ProductoHistorial = {
@@ -78,14 +79,7 @@ export default function HistorialPage() {
       family_id: FAMILY_ID,
     });
 
-    fetch('/api/notificar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        producto: item.nombre,
-        familia_id: FAMILY_ID,
-      }),
-    }).catch(() => {});
+    notificarProducto(item.nombre);
 
     setAddingId(null);
     setRexTrigger((prev) => prev + 1);

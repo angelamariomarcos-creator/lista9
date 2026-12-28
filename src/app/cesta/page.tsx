@@ -19,16 +19,8 @@ type CestaRow = {
   } | null;
 };
 
-const NUMERO_JAVI = "34669558210";
-const NUMERO_VANE = "34626248847";
-const URL_CESTA = "https://lista9.vercel.app/cesta";
-
-function generarLinkSimple(destinatario: "javi" | "vane"): string {
-  const numero = destinatario === "javi" ? NUMERO_JAVI : NUMERO_VANE;
-  const mensaje = `Senior Rex te manda la lista de la compra: ${URL_CESTA}`;
-  const mensajeCodificado = encodeURIComponent(mensaje);
-  return `https://wa.me/${numero}?text=${mensajeCodificado}`;
-}
+const MENSAJE_WHATSAPP = "Senior Rex te manda la lista de la compra: https://lista9.vercel.app/cesta";
+const LINK_WHATSAPP = `https://wa.me/?text=${encodeURIComponent(MENSAJE_WHATSAPP)}`;
 
 export default function CestaPage() {
   const [items, setItems] = useState<CestaRow[]>([]);
@@ -203,11 +195,8 @@ export default function CestaPage() {
         )}
 
         <div className="flex gap-2">
-          <a href={generarLinkSimple("javi")} target="_blank" rel="noopener noreferrer" className="flex-1 text-center text-sm bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-2 rounded-lg transition-colors">
-            Enviar a Javi
-          </a>
-          <a href={generarLinkSimple("vane")} target="_blank" rel="noopener noreferrer" className="flex-1 text-center text-sm bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-2 rounded-lg transition-colors">
-            Enviar a Vane
+          <a href={LINK_WHATSAPP} target="_blank" rel="noopener noreferrer" className="flex-1 text-center text-sm bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-2 rounded-lg transition-colors">
+            Enviar por WhatsApp
           </a>
         </div>
       </div>

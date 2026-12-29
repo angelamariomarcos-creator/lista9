@@ -12,7 +12,7 @@ const COLAS = {
 export default function Bocadillo({ children, cola = "derecha", className = "" }: Props) {
   return (
     <div
-      className={`bocadillo relative rounded-[20px] border-2 border-tinta bg-white px-3.5 py-2.5 font-rex text-[17px]/[21px] font-semibold text-tinta ${className}`}
+      className={`bocadillo relative rounded-[20px] border-2 border-tinta bg-white px-3.5 py-2.5 font-rex text-[17px]/[21px] text-pretty font-semibold text-tinta ${className}`}
     >
       {children}
       <svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24" className={`absolute ${COLAS[cola]}`}>

@@ -11,9 +11,11 @@ import { PASILLOS, sinTildes } from "@/lib/pasillos";
 import { useRex } from "@/lib/rex";
 import { calcularSugerencias, type Sugerencia } from "@/lib/sugerencias";
 import { createClient } from "@/lib/supabase";
+import { useFavoritos } from "@/lib/use-favoritos";
 import { useCesta, type Producto } from "@/lib/use-cesta";
 
 export default function Inicio() {
+  const favoritos = useFavoritos();
   const cesta = useCesta("cesta-inicio");
   const frases = useRex(["inicio"]);
   const [respuesta, setRespuesta] = useState("");
@@ -42,7 +44,9 @@ export default function Inicio() {
   // Siempre a pares, para que no quede un hueco
   const sugeridos = faltan.slice(0, faltan.length >= 4 ? 4 : 2);
 
-  async function anadirSugerencia(s: Sugerencia) {
+  const misFavoritos = favoritos.ids.flatMap((id) => productos.find((p) => p.id === id) ?? []);
+
+  async function anadirSugerencia(s: Pick<Producto, "id" | "nombre">) {
     const frase = await cesta.anadir(s);
     setRespuesta(frase ?? `No he podido añadir ${s.nombre}. Prueba otra vez.`);
   }
@@ -52,11 +56,11 @@ export default function Inicio() {
   return (
     <main className="pb-44">
       <header className="overflow-hidden bg-rex">
-        <div className="relative mx-auto h-[236px] max-w-2xl">
+        <div className="ancho relative h-[236px]">
           <Rex className="absolute right-0.5 top-[52px] w-[156px]" />
-          <div className="flex items-center justify-between px-5 pt-4">
-            <h1 className="font-rex text-[28px]/[34px] font-extrabold text-white">La Lista 9.0</h1>
-            <Link href="/cuenta" aria-label="Tu cuenta" className="flex size-11 items-center justify-center rounded-full border-2 border-tinta bg-mostaza">
+          <div className="flex items-center justify-between px-5 pt-4 lg:px-0">
+            <h1 className="font-rex text-[28px]/[34px] font-extrabold text-white lg:sr-only">La Lista 9.0</h1>
+            <Link href="/cuenta" aria-label="Tu cuenta" className="ml-auto flex size-11 items-center justify-center rounded-full border-2 border-tinta bg-mostaza">
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
                 <circle cx="12" cy="8" r="4" />
                 <path d="M4 21 q0 -7 8 -7 q8 0 8 7" />
@@ -64,14 +68,14 @@ export default function Inicio() {
             </Link>
           </div>
           {dice && (
-            <div aria-live="polite" className="absolute left-5 top-[72px] w-[calc(100%-182px)] max-w-sm">
+            <div aria-live="polite" className="absolute left-5 top-[72px] w-[calc(100%-182px)] sm:left-auto sm:right-[176px] sm:w-max sm:max-w-md">
               <Bocadillo key={dice}>{dice}</Bocadillo>
             </div>
           )}
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-5">
+      <div className="ancho px-5">
         <label className="relative z-10 -mt-7 flex h-[54px] items-center gap-2.5 rounded-full border-2 border-tinta bg-white px-4">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
@@ -90,7 +94,7 @@ export default function Inicio() {
         {texto ? (
           <section className="mt-5" aria-label="Resultados">
             {encontrados.length > 0 ? (
-              <ListaProductos productos={encontrados} cesta={cesta} onRex={setRespuesta} />
+              <ListaProductos productos={encontrados} cesta={cesta} favoritos={favoritos} onRex={setRespuesta} />
             ) : (
               productos.length > 0 && <p className="py-8 text-center text-gris">No hay nada que se llame “{busqueda}”. Prueba con otra palabra.</p>
             )}
@@ -100,7 +104,7 @@ export default function Inicio() {
             {faltan.length > 0 && (
               <section className="mt-5">
                 <h2 className="mb-1.5 font-rex text-[19px] font-bold">Rex se huele que falta</h2>
-                <ul className="grid grid-cols-2 gap-2.5">
+                <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                   {sugeridos.map((s) => (
                     <li key={s.id}>
                       <button onClick={() => anadirSugerencia(s)} className="flex h-full min-h-14 w-full items-center gap-2 rounded-2xl bg-white px-2.5 py-2 text-left">
@@ -117,23 +121,43 @@ export default function Inicio() {
               </section>
             )}
 
+            {misFavoritos.length > 0 && (
+              <section className="mt-5">
+                <h2 className="mb-1.5 font-rex text-[19px] font-bold">Favoritos</h2>
+                <ul className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+                  {misFavoritos.map((p) => {
+                    const linea = pendientes.find((l) => l.product_id === p.id);
+                    return (
+                      <li key={p.id} className="flex-none">
+                        <button onClick={() => anadirSugerencia(p)} aria-label={`Añadir ${p.nombre} a la cesta`} className={`flex h-14 items-center gap-2 rounded-2xl px-3 ${linea ? "bg-mostaza" : "bg-white"}`}>
+                          <span aria-hidden="true" className="text-2xl">{p.emoji}</span>
+                          <span className="whitespace-nowrap text-[15px] font-semibold">{p.nombre}</span>
+                          <span aria-hidden="true" className={`font-rex font-bold ${linea ? "text-lg" : "text-2xl text-rex"}`}>{linea ? `×${linea.cantidad}` : "+"}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
             <section className="mt-5">
               <h2 className="mb-1.5 font-rex text-[19px] font-bold">Pasillos</h2>
-              <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-3">
+              <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-3 lg:gap-4">
                 {PASILLOS.map((p) => (
                   <li key={p.slug}>
-                    <Link href={`/pasillo/${p.slug}`} className={`flex h-[88px] flex-col items-center gap-0.5 rounded-2xl pt-1.5 ${p.fondo}`}>
-                      <DibujoPasillo pasillo={p} />
-                      <span className="text-[13px]/[16px] font-semibold">{p.nombre}</span>
+                    <Link href={`/pasillo/${p.slug}`} className={`flex h-[88px] flex-col items-center gap-0.5 rounded-2xl pt-1.5 lg:h-[164px] lg:justify-center lg:gap-2 lg:pt-0 ${p.fondo}`}>
+                      <DibujoPasillo pasillo={p} className="size-14 lg:size-[104px]" />
+                      <span className="text-[13px]/[16px] font-semibold lg:text-[17px]">{p.nombre}</span>
                     </Link>
                   </li>
                 ))}
                 <li>
-                  <Link href="/historial" className="flex h-[88px] flex-col items-center gap-0.5 rounded-2xl bg-white pt-1.5">
-                    <svg aria-hidden="true" viewBox="0 0 54 54" className="size-14" fill="#f5c944" stroke="#1c2415" strokeWidth="2.500" strokeLinejoin="round">
+                  <Link href="/historial" className="flex h-[88px] flex-col items-center gap-0.5 rounded-2xl bg-white pt-1.5 lg:h-[164px] lg:justify-center lg:gap-2 lg:pt-0">
+                    <svg aria-hidden="true" viewBox="0 0 54 54" className="size-14 lg:size-[104px]" fill="#f5c944" stroke="#1c2415" strokeWidth="2.500" strokeLinejoin="round">
                       <path d="M27 8 L33 20 L46 22 L36.500 31 L39 44 L27 38 L15 44 L17.500 31 L8 22 L21 20 Z" />
                     </svg>
-                    <span className="text-[13px]/[16px] font-semibold">Lo de siempre</span>
+                    <span className="text-[13px]/[16px] font-semibold lg:text-[17px]">Lo de siempre</span>
                   </Link>
                 </li>
               </ul>
@@ -142,8 +166,8 @@ export default function Inicio() {
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 px-5 pb-3">
-        <Link href="/cesta" className="mx-auto flex h-[58px] max-w-[calc(42rem-2.5rem)] items-center justify-between rounded-[18px] border-2 border-tinta bg-mostaza px-4 font-rex">
+      <div className="pie-fijo z-20 px-5 pb-3 xl:hidden">
+        <Link href="/cesta" className="mx-auto flex h-[58px] max-w-[39.5rem] items-center justify-between rounded-[18px] border-2 border-tinta bg-mostaza px-4 font-rex">
           <span className="text-lg font-bold">
             {cesta.cargando ? "Contando la cesta..." : unidades === 0 ? "La cesta está vacía" : unidades === 1 ? "1 cosa en la cesta" : `${unidades} cosas en la cesta`}
           </span>

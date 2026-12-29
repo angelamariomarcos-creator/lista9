@@ -94,25 +94,25 @@ export default function GastosPage() {
   return (
     <main className="pb-44">
       <header className="overflow-hidden bg-rex text-white">
-        <div className="relative mx-auto h-[218px] max-w-2xl">
+        <div className="ancho relative h-[218px]">
           <Rex gesto={total >= 300 ? "duda" : "si"} key={contexto} className="absolute right-1 top-[64px] w-[138px]" />
-          <div className="px-5 pt-3.5">
+          <div className="px-5 pt-3.5 lg:px-0">
             <h1 className="font-rex text-[22px]/[30px] font-bold">Gastado en {mes}</h1>
             <p className="font-rex text-[50px]/[54px] font-extrabold">{tickets ? euros(total) : "..."}</p>
           </div>
           {frases[contexto] && (
-            <div className="absolute left-5 top-[112px] w-[calc(100%-178px)] max-w-sm">
+            <div className="absolute left-5 top-[112px] w-[calc(100%-178px)] sm:left-auto sm:right-[172px] sm:w-max sm:max-w-md">
               <Bocadillo key={frases[contexto]}>{frases[contexto]}</Bocadillo>
             </div>
           )}
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-5 pt-4">
+      <div className="ancho px-5 pt-4">
         {fallo && <p className="py-8 text-center">No he podido cargar los gastos. Recarga la página.</p>}
 
         {total > 0 && (
-          <section>
+          <section className="lg:max-w-xl">
             <h2 className="font-rex text-[19px] font-bold">Por semana</h2>
             <ul className="grid grid-cols-4 gap-3">
               {semanas.map((s) => (
@@ -129,7 +129,7 @@ export default function GastosPage() {
         {culpables.length > 0 && (
           <section className="mt-6">
             <h2 className="mb-2 font-rex text-[19px] font-bold">Los culpables</h2>
-            <ul className="flex flex-col gap-2.5">
+            <ul className="grid gap-2.5 lg:grid-cols-2 lg:gap-x-8">
               {culpables.map(([nombre, importe]) => (
                 <li key={nombre} className="flex items-center gap-3">
                   <DibujoPasillo pasillo={pasilloDe(nombre)} className="size-[50px] flex-none" />
@@ -166,8 +166,8 @@ export default function GastosPage() {
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 px-5 pb-3">
-        <Link href="/tickets" className="mx-auto flex h-[58px] max-w-[calc(42rem-2.5rem)] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
+      <div className="pie-fijo z-20 px-5 pb-3">
+        <Link href="/tickets" className="mx-auto flex h-[58px] max-w-[39.5rem] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
           Apuntar un ticket
         </Link>
       </div>

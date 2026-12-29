@@ -15,8 +15,9 @@ export default function NavInferior() {
   if (ruta === "/login") return null;
 
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-tinta bg-white pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid h-[72px] max-w-2xl grid-cols-4 px-3">
+    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-tinta bg-white pb-[env(safe-area-inset-bottom)] lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:w-52 lg:border-r-2 lg:border-t-0">
+      <p className="hidden px-5 pb-4 pt-6 font-rex text-[26px] font-extrabold lg:block">La Lista 9.0</p>
+      <ul className="mx-auto grid h-[72px] max-w-2xl grid-cols-4 px-3 lg:flex lg:h-auto lg:flex-col lg:gap-1.5">
         {DESTINOS.map((d) => {
           const aqui = ruta === d.href || d.tambien.some((t) => ruta.startsWith(t));
           return (
@@ -24,7 +25,7 @@ export default function NavInferior() {
               <Link
                 href={d.href}
                 aria-current={ruta === d.href ? "page" : undefined}
-                className={`flex h-full flex-col items-center justify-center gap-0.5 text-[13px] ${aqui ? "font-bold text-rex-oscuro" : "font-semibold text-gris"}`}
+                className={`flex h-full flex-col items-center justify-center gap-0.5 text-[13px] lg:h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-4 lg:text-[17px] ${aqui ? "font-bold text-rex-oscuro lg:bg-papel" : "font-semibold text-gris"}`}
               >
                 <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill={aqui ? "#f5c944" : "none"} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
                   <path d={d.trazo} />

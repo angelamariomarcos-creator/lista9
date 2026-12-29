@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BotonFavorito from "@/components/BotonFavorito";
 import Bocadillo from "@/components/Bocadillo";
 import Rex from "@/components/Rex";
 import Volver from "@/components/Volver";
 import { useRex } from "@/lib/rex";
 import { createClient } from "@/lib/supabase";
+import { useFavoritos } from "@/lib/use-favoritos";
 import { useCesta } from "@/lib/use-cesta";
 
 type Fila = { id: string; nombre: string; emoji: string; veces: number; ultima: string };
 
 export default function HistorialPage() {
+  const favoritos = useFavoritos();
   const cesta = useCesta("cesta-historial");
   const frases = useRex(["historial"]);
   const [filas, setFilas] = useState<Fila[] | null>(null);
@@ -57,19 +60,19 @@ export default function HistorialPage() {
   return (
     <main className="pb-28">
       <header className="overflow-hidden bg-rex">
-        <div className="relative mx-auto h-[196px] max-w-2xl px-5 pt-2 text-white">
+        <div className="ancho relative h-[196px] px-5 pt-2 text-white">
           <Rex className="absolute right-1 top-8 w-[142px]" />
           <Volver claro />
           <h1 className="font-rex text-[28px]/[32px] font-extrabold">Lo de siempre</h1>
           {dice && (
-            <div aria-live="polite" className="absolute left-5 top-[92px] w-[calc(100%-184px)] max-w-sm">
+            <div aria-live="polite" className="absolute left-5 top-[92px] w-[calc(100%-184px)] sm:left-auto sm:right-[178px] sm:w-max sm:max-w-md">
               <Bocadillo key={dice}>{dice}</Bocadillo>
             </div>
           )}
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-5 pt-5">
+      <div className="ancho px-5 pt-5">
         {pedidos.some((p) => p.total > 0) && (
           <section className="mb-6">
             <h2 className="mb-2 font-rex text-[19px] font-bold">Quién llena la cesta</h2>
@@ -87,12 +90,12 @@ export default function HistorialPage() {
         <h2 className="mb-2 font-rex text-[19px] font-bold">Lo que más compráis</h2>
         {filas === null && <p className="py-8 text-center text-gris">Buscando tickets viejos...</p>}
         {filas?.length === 0 && <p className="py-8 text-center text-gris">Cuando terminéis una compra, aparecerá aquí.</p>}
-        <ol className="flex flex-col gap-2">
+        <ol className="grid gap-2 lg:grid-cols-2 min-[112rem]:grid-cols-3">
           {filas?.map((f) => {
             const linea = cesta.lineas.find((l) => l.product_id === f.id && !l.comprado);
             return (
               <li key={f.id} className="flex min-h-[68px] items-center gap-3 rounded-[18px] bg-white py-2 pl-3.5 pr-2.5">
-                <span aria-hidden="true" className="text-3xl">{f.emoji}</span>
+                <BotonFavorito nombre={f.nombre} emoji={f.emoji} favorito={favoritos.ids.includes(f.id)} onAlternar={() => favoritos.alternar(f.id)} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[17px]/[21px] font-semibold">{f.nombre}</p>
                   <p className="text-sm text-gris">

@@ -70,7 +70,7 @@ export default function CestaPage() {
   return (
     <main className={hechos.length > 0 ? "pb-48" : "pb-28"}>
       <header className="sticky top-0 z-10 bg-rex text-white">
-        <div className="mx-auto max-w-2xl px-5 pb-4 pt-3">
+        <div className="ancho px-5 pb-4 pt-3">
           <div className="flex items-center justify-between">
             <h1 className="font-rex text-[32px]/[44px] font-extrabold">Cesta</h1>
             {lineas.length > 0 && (
@@ -95,7 +95,7 @@ export default function CestaPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-5 pt-4">
+      <div className="ancho px-5 pt-4">
         {cesta.cargando && <p className="py-10 text-center text-gris">Trayendo el carro...</p>}
         {cesta.fallo && lineas.length === 0 && (
           <p className="py-10 text-center">
@@ -119,9 +119,9 @@ export default function CestaPage() {
           </div>
         )}
 
-        <div className="flex flex-col gap-4">
+        <div className="gap-6 lg:columns-2 min-[100rem]:columns-3">
           {grupos.map(({ pasillo, items }) => (
-            <section key={pasillo.slug}>
+            <section key={pasillo.slug} className="mb-4 break-inside-avoid lg:mb-6">
               <div className="mb-1.5 flex items-center gap-2.5">
                 <DibujoPasillo pasillo={pasillo} className="size-[50px] flex-none" />
                 <div className="min-w-0">
@@ -170,8 +170,8 @@ export default function CestaPage() {
       </div>
 
       {(hechos.length > 0 || aviso) && (
-        <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 bg-papel px-5 py-2.5">
-          <div className="mx-auto max-w-[calc(42rem-2.5rem)]">
+        <div className="pie-fijo z-20 bg-papel px-5 py-2.5">
+          <div className="mx-auto max-w-[39.5rem]">
             {aviso && <p role="alert" className="pb-2 text-center font-semibold text-carro-oscuro">{aviso}</p>}
             {hechos.length > 0 && (
               <button onClick={terminar} disabled={terminando} className="h-[58px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold disabled:opacity-60">

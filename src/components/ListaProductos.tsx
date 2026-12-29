@@ -6,9 +6,10 @@ import HojaNivel from "@/components/HojaNivel";
 import type { Producto, useCesta } from "@/lib/use-cesta";
 import { useDespensa } from "@/lib/use-despensa";
 
-type Props = { productos: Producto[]; cesta: ReturnType<typeof useCesta>; onRex: (frase: string) => void };
+type Favoritos = { ids: string[]; alternar: (id: string) => Promise<boolean> };
+type Props = { favoritos: Favoritos; productos: Producto[]; cesta: ReturnType<typeof useCesta>; onRex: (frase: string) => void };
 
-export default function ListaProductos({ productos, cesta, onRex }: Props) {
+export default function ListaProductos({ productos, cesta, favoritos, onRex }: Props) {
   const despensa = useDespensa();
   const [anadiendo, setAnadiendo] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<Producto | null>(null);
@@ -25,7 +26,7 @@ export default function ListaProductos({ productos, cesta, onRex }: Props) {
 
   return (
     <>
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-2 lg:grid-cols-2 min-[112rem]:grid-cols-3">
         {productos.map((p) => {
           const linea = cesta.lineas.find((l) => l.product_id === p.id && !l.comprado);
           return (
@@ -34,6 +35,10 @@ export default function ListaProductos({ productos, cesta, onRex }: Props) {
               producto={p}
               linea={linea}
               nivel={nivelDe(p.id)}
+              favorito={favoritos.ids.includes(p.id)}
+              onFavorito={async () => {
+                if (!(await favoritos.alternar(p.id))) onRex("No he podido guardar el favorito. Prueba otra vez.");
+              }}
               ocupado={anadiendo === p.id}
               onAnadir={() => anadir(p)}
               onCantidad={(n) => linea && cesta.cambiarCantidad(linea.id, n)}

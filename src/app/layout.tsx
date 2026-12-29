@@ -3,6 +3,7 @@ import { Baloo_2, Figtree } from "next/font/google";
 import "./globals.css";
 import AccesoFamilia from "@/components/AccesoFamilia";
 import NavInferior from "@/components/NavInferior";
+import PanelCesta from "@/components/PanelCesta";
 import NotificacionesSetup from "@/components/NotificacionesSetup";
 
 const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin"] });
@@ -25,8 +26,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="es" className={`${baloo.variable} ${figtree.variable} antialiased`}>
       <body>
         <AccesoFamilia>
-          <NotificacionesSetup />
-          {children}
+          <div className="marco">
+            <NotificacionesSetup />
+            {children}
+          </div>
+          <PanelCesta />
           <NavInferior />
         </AccesoFamilia>
       </body>

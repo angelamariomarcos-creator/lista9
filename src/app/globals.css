@@ -72,3 +72,47 @@ dialog.hoja::backdrop {
     animation: bocadillo 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
   }
 }
+
+/* En el ordenador el menú va a la izquierda y la cesta a la derecha */
+:root {
+  --menu-abajo: calc(72px + env(safe-area-inset-bottom));
+  --menu-lado: 0px;
+  --panel-lado: 0px;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --menu-abajo: 0px;
+    --menu-lado: 13rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  body.con-panel {
+    --panel-lado: 23rem;
+  }
+}
+
+.marco {
+  padding-left: var(--menu-lado);
+  padding-right: var(--panel-lado);
+}
+
+.ancho {
+  margin-inline: auto;
+  max-width: 42rem;
+}
+
+@media (min-width: 64rem) {
+  .ancho {
+    max-width: 84rem;
+    padding-inline: 1rem;
+  }
+}
+
+.pie-fijo {
+  position: fixed;
+  left: var(--menu-lado);
+  right: var(--panel-lado);
+  bottom: var(--menu-abajo);
+}

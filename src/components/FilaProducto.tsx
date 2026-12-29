@@ -1,5 +1,6 @@
 "use client";
 
+import BotonFavorito from "@/components/BotonFavorito";
 import Cantidad from "@/components/Cantidad";
 import { euros } from "@/lib/familia";
 import type { Producto, LineaCesta } from "@/lib/use-cesta";
@@ -9,19 +10,19 @@ type Props = {
   producto: Producto;
   linea?: LineaCesta;
   nivel?: Nivel;
+  favorito: boolean;
   ocupado: boolean;
   onAnadir: () => void;
   onCantidad: (n: number) => void;
   onNivel: () => void;
+  onFavorito: () => void;
 };
 
-export default function FilaProducto({ producto, linea, nivel, ocupado, onAnadir, onCantidad, onNivel }: Props) {
+export default function FilaProducto({ producto, linea, nivel, favorito, ocupado, onAnadir, onCantidad, onNivel, onFavorito }: Props) {
   const enCasa = NIVELES.find((n) => n.clave === nivel);
   return (
-    <li className="flex min-h-[70px] items-center gap-3 rounded-[18px] bg-white py-2 pl-3.5 pr-2.5">
-      <span aria-hidden="true" className="text-3xl">
-        {producto.emoji}
-      </span>
+    <li className="flex min-h-[70px] items-center gap-2 rounded-[18px] bg-white py-2 pl-3 pr-2.5">
+      <BotonFavorito nombre={producto.nombre} emoji={producto.emoji} favorito={favorito} onAlternar={onFavorito} />
       <div className="min-w-0 flex-1">
         <p className="text-[17px]/[21px] font-semibold">{producto.nombre}</p>
         <button onClick={onNivel} aria-label={`${producto.nombre} en casa: ${enCasa ? enCasa.nombre.toLowerCase() : "sin apuntar"}. Cambiar`} className="-mb-1 flex min-h-7 items-center gap-1.5 text-left text-sm text-gris">

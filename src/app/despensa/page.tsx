@@ -41,25 +41,25 @@ export default function DespensaPage() {
   return (
     <main className="pb-28">
       <header className="overflow-hidden bg-rex">
-        <div className="relative mx-auto h-[186px] max-w-2xl">
+        <div className="ancho relative h-[186px]">
           <Rex key={contexto} gesto={seAcaban.length > 0 ? "duda" : "si"} className="absolute right-1.5 top-2.5 w-[142px]" />
-          <h1 className="px-5 pt-3.5 font-rex text-[32px]/[44px] font-extrabold text-white">Despensa</h1>
+          <h1 className="px-5 lg:px-0 pt-3.5 font-rex text-[32px]/[44px] font-extrabold text-white">Despensa</h1>
           {dice && (
-            <div aria-live="polite" className="absolute left-5 top-[66px] w-[calc(100%-184px)] max-w-sm">
+            <div aria-live="polite" className="absolute left-5 top-[66px] w-[calc(100%-184px)] sm:left-auto sm:right-[178px] sm:w-max sm:max-w-md">
               <Bocadillo key={dice}>{dice}</Bocadillo>
             </div>
           )}
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-5 pt-5">
+      <div className="ancho px-5 pt-5">
         {cargando && <p className="py-10 text-center text-gris">Abriendo el armario...</p>}
         {!cargando && lineas.length === 0 && (
           <Link href="/" className="flex h-[58px] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
             Ir a los pasillos
           </Link>
         )}
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:items-start">
           {lineas.length > 0 &&
             NIVELES.map((n) => {
               const items = lineas.filter((l) => l.estado === n.clave);
@@ -77,7 +77,7 @@ export default function DespensaPage() {
                       </button>
                     )}
                   </div>
-                  <ul className="grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-6">
+                  <ul className="grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-6 lg:grid-cols-3">
                     {items.map((l) => (
                       <li key={l.id} className="flex">
                         <button onClick={() => setAbierta(l)} aria-label={`${l.products?.nombre}: ${n.nombre.toLowerCase()}. Cambiar`} className="flex w-full flex-col items-center justify-end pt-2">

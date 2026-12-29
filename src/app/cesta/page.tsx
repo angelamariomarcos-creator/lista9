@@ -11,6 +11,7 @@ type CestaRow = {
   id: string;
   comentario_ia: string | null;
   comprado: boolean;
+  cantidad: number;
   anadido_por: string | null;
   products: {
     nombre: string;
@@ -28,6 +29,8 @@ export default function CestaPage() {
   const [miembros, setMiembros] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [rexTrigger, setRexTrigger] = useState(0);
+  const [terminando, setTerminando] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [vaciando, setVaciando] = useState(false);
   const [modoPasillos, setModoPasillos] = useState(false);
 
@@ -51,7 +54,7 @@ export default function CestaPage() {
     async function loadCesta() {
       const { data, error } = await supabase
         .from("cesta")
-        .select("id, comentario_ia, comprado, anadido_por, products(nombre, emoji, categoria, precio)")
+        .select("id, comentario_ia, comprado, cantidad, anadido_por, products(nombre, emoji, categoria, precio)")
         .order("creado_en", { ascending: false });
 
       if (!error && data) {
@@ -79,12 +82,39 @@ export default function CestaPage() {
 
   async function handleToggle(id: string, comprado: boolean) {
     const supabase = createClient();
-    const { error } = await supabase.from("cesta").update({ comprado }).eq("id", id);
+    const { error } = await supabase.rpc("marcar_cesta", { p_id: id, p_comprado: comprado });
     if (error) {
       console.error("Error al marcar comprado:", error);
       return;
     }
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, comprado } : i)));
+  }
+
+  async function handleCantidad(id: string, cantidad: number) {
+    if (cantidad < 1 || cantidad > 99) return;
+    const anterior = items.find((i) => i.id === id)?.cantidad;
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, cantidad } : i)));
+    const { error } = await createClient().from("cesta").update({ cantidad }).eq("id", id);
+    if (error && anterior) {
+      console.error("Error al cambiar la cantidad:", error);
+      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, cantidad: anterior } : i)));
+    }
+  }
+
+  async function handleTerminar() {
+    if (!window.confirm("¿Compra terminada? Lo marcado sale de la cesta y pasa al historial. Lo pendiente se queda.")) return;
+
+    setTerminando(true);
+    const { data, error } = await createClient().rpc("terminar_compra");
+    setTerminando(false);
+    if (error) {
+      console.error("Error al terminar la compra:", error);
+      setAviso("No he podido guardar la compra. No se ha perdido nada, prueba otra vez.");
+    } else {
+      setItems((prev) => prev.filter((i) => !i.comprado));
+      setAviso(`¡Compra terminada! ${data} ${data === 1 ? "producto guardado" : "productos guardados"} en el historial.`);
+    }
+    setTimeout(() => setAviso(""), 5000);
   }
 
   async function handleVaciar() {
@@ -111,13 +141,15 @@ export default function CestaPage() {
     return acc;
   }, {});
 
+  const numComprados = items.filter((i) => i.comprado).length;
+
   const totalPendiente = items
     .filter((i) => !i.comprado)
-    .reduce((acc, i) => acc + (i.products?.precio ?? 0), 0);
+    .reduce((acc, i) => acc + (i.products?.precio ?? 0) * i.cantidad, 0);
 
   const totalComprado = items
     .filter((i) => i.comprado)
-    .reduce((acc, i) => acc + (i.products?.precio ?? 0), 0);
+    .reduce((acc, i) => acc + (i.products?.precio ?? 0) * i.cantidad, 0);
 
   if (loading) {
     return (
@@ -214,6 +246,7 @@ export default function CestaPage() {
                 nombreAnadido={item.anadido_por ? miembros[item.anadido_por] : undefined}
                 onRemove={handleRemove}
                 onToggle={handleToggle}
+                onCantidad={handleCantidad}
               />
             ))}
           </AnimatePresence>
@@ -235,6 +268,7 @@ export default function CestaPage() {
                           nombreAnadido={item.anadido_por ? miembros[item.anadido_por] : undefined}
                           onRemove={handleRemove}
                           onToggle={handleToggle}
+                onCantidad={handleCantidad}
                         />
                       ))}
                     </AnimatePresence>
@@ -244,6 +278,24 @@ export default function CestaPage() {
           </div>
         )}
       </div>
+
+      {aviso && (
+        <p role="status" className="fixed top-20 left-4 right-4 z-50 mx-auto max-w-sm text-center rounded-lg border border-emerald-900 bg-emerald-950 px-4 py-3 text-sm text-emerald-100 shadow-xl">
+          🦖 {aviso}
+        </p>
+      )}
+
+      {numComprados > 0 && (
+        <div className="fixed bottom-0 inset-x-0 z-20 bg-black border-t border-zinc-800 p-4">
+          <button
+            onClick={handleTerminar}
+            disabled={terminando}
+            className="block w-full max-w-md mx-auto bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-3 rounded-lg font-medium transition-colors"
+          >
+            {terminando ? "Guardando..." : `Compra terminada (${numComprados})`}
+          </button>
+        </div>
+      )}
     </main>
   );
 }

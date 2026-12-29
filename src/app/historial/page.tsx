@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase';
-import { elegirFraseSinRepetir } from '@/lib/frases';
-import { notificarProducto } from '@/lib/notificar';
+import { anadirProducto } from '@/lib/anadir';
 import SeniorRexReaction from '@/components/SeniorRexReaction';
 
 type ProductoHistorial = {
@@ -13,8 +12,6 @@ type ProductoHistorial = {
   veces: number;
   ultimaVez: string;
 };
-
-const FAMILY_ID = 'a3e746d1-2cac-4f07-a988-de3678c1fe00';
 
 export default function HistorialPage() {
   const [productos, setProductos] = useState<ProductoHistorial[]>([]);
@@ -64,25 +61,10 @@ export default function HistorialPage() {
 
   async function handleAdd(item: ProductoHistorial) {
     setAddingId(item.productId);
-    const supabase = createClient();
-    const frase = await elegirFraseSinRepetir(item.productId);
-    const { data: userData } = await supabase.auth.getUser();
-
-    await supabase.from('cesta').insert({
-      product_id: item.productId,
-      comentario_ia: frase,
-      anadido_por: userData.user?.id ?? null,
-    });
-
-    await supabase.from('historial_compras').insert({
-      product_id: item.productId,
-      family_id: FAMILY_ID,
-    });
-
-    notificarProducto(item.nombre);
-
+    const frase = await anadirProducto(item.productId, item.nombre);
     setAddingId(null);
-    setRexTrigger((prev) => prev + 1);
+    if (frase) setRexTrigger((prev) => prev + 1);
+    else alert(`No he podido añadir ${item.nombre}. Prueba otra vez.`);
   }
 
   return (

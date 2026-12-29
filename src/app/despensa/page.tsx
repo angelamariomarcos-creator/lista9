@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase";
-import { elegirFraseSinRepetir } from "@/lib/frases";
+import { anadirProducto } from "@/lib/anadir";
 
 type DespensaRow = {
   id: string;
@@ -34,6 +34,7 @@ function colorBorde(estado: string) {
 export default function DespensaPage() {
   const [items, setItems] = useState<DespensaRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [enCesta, setEnCesta] = useState<Set<string>>(new Set());
   const [aniadiendoId, setAniadiendoId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,6 +50,9 @@ export default function DespensaPage() {
       .order("creado_en", { ascending: false });
 
     if (data) setItems(data as unknown as DespensaRow[]);
+
+    const { data: pendientes } = await supabase.from("cesta").select("product_id").eq("comprado", false);
+    if (pendientes) setEnCesta(new Set(pendientes.map((p) => p.product_id as string)));
     setLoading(false);
   }
 
@@ -60,24 +64,13 @@ export default function DespensaPage() {
 
   async function handleSeAcabo(item: DespensaRow) {
     if (!item.products) return;
+    const { id, nombre } = item.products;
     setAniadiendoId(item.id);
-    const supabase = createClient();
-    const frase = await elegirFraseSinRepetir(item.products.id);
-
-    await supabase.from("cesta").insert({
-      product_id: item.products.id,
-      comentario_ia: frase,
-      anadido_por: null,
-    });
-
-    await supabase.from("historial_compras").insert({
-      product_id: item.products.id,
-      family_id: "a3e746d1-2cac-4f07-a988-de3678c1fe00",
-    });
-
-    await supabase.from("despensa").delete().eq("id", item.id);
-    setItems((prev) => prev.filter((i) => i.id !== item.id));
+    const frase = await anadirProducto(id, nombre);
     setAniadiendoId(null);
+    // Sigue en la despensa: al terminar la compra vuelve a "suficiente"
+    if (frase) setEnCesta((prev) => new Set(prev).add(id));
+    else alert(`No he podido añadir ${nombre}. Prueba otra vez.`);
   }
 
   const itemsOrdenados = [...items].sort((a, b) => {
@@ -122,10 +115,10 @@ export default function DespensaPage() {
                 </span>
                 <button
                   onClick={() => handleSeAcabo(item)}
-                  disabled={aniadiendoId === item.id}
+                  disabled={aniadiendoId === item.id || enCesta.has(item.products?.id ?? "")}
                   className="text-xs bg-red-600 hover:bg-red-500 text-white px-3 py-1 rounded-lg transition-colors disabled:opacity-50"
                 >
-                  {aniadiendoId === item.id ? "Añadiendo..." : "🛒 Añadir"}
+                  {aniadiendoId === item.id ? "Añadiendo..." : enCesta.has(item.products?.id ?? "") ? "✓ En la cesta" : "🛒 Añadir"}
                 </button>
               </div>
             ))}

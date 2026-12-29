@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { escucharCesta } from "@/lib/cesta-en-vivo";
-import { elegirFraseSinRepetir, elegirFraseIronicaHome } from "@/lib/frases";
-import { notificarProducto } from "@/lib/notificar";
+import { elegirFraseIronicaHome } from "@/lib/frases";
+import { anadirProducto } from "@/lib/anadir";
 import ProductCard from "@/components/ProductCard";
 import SeniorRexReaction from "@/components/SeniorRexReaction";
 import PrediccionRex from "@/components/PrediccionRex";
@@ -74,11 +74,11 @@ export default function Home() {
     async function loadTotalCesta() {
       const { data } = await supabase
         .from("cesta")
-        .select("products(precio)")
+        .select("cantidad, products(precio)")
         .eq("comprado", false);
       if (data) {
-        const total = (data as unknown as { products: { precio: number } | null }[])
-          .reduce((acc, row) => acc + (row.products?.precio ?? 0), 0);
+        const total = (data as unknown as { cantidad: number; products: { precio: number } | null }[])
+          .reduce((acc, row) => acc + (row.products?.precio ?? 0) * row.cantidad, 0);
         setTotalCesta(total);
       }
     }
@@ -111,27 +111,11 @@ export default function Home() {
 
   async function handleAdd(product: Product) {
     setAddingId(product.id);
-    const supabase = createClient();
-    const frase = await elegirFraseSinRepetir(product.id);
-    setToastFrase(frase);
-    setTimeout(() => setToastFrase(""), 3000);
-    const { data: userData } = await supabase.auth.getUser();
-
-    await supabase.from("cesta").insert({
-      product_id: product.id,
-      comentario_ia: frase,
-      anadido_por: userData.user?.id ?? null,
-    });
-
-    await supabase.from("historial_compras").insert({
-      product_id: product.id,
-      family_id: "a3e746d1-2cac-4f07-a988-de3678c1fe00",
-    });
-
-    notificarProducto(product.nombre);
-
+    const frase = await anadirProducto(product.id, product.nombre);
     setAddingId(null);
-    setRexTrigger((prev) => prev + 1);
+    setToastFrase(frase ?? `No he podido añadir ${product.nombre}. Prueba otra vez.`);
+    setTimeout(() => setToastFrase(""), 3000);
+    if (frase) setRexTrigger((prev) => prev + 1);
   }
 
   async function handleDespensa(product: Product, estado: string) {

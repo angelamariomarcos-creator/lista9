@@ -1,12 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Trash2, Check, Search } from "lucide-react";
+import { Trash2, Check, Search, Minus, Plus } from "lucide-react";
 
 type CestaItemData = {
   id: string;
   comentario_ia: string | null;
   comprado: boolean;
+  cantidad: number;
   products: {
     nombre: string;
     emoji: string;
@@ -18,6 +19,7 @@ type CestaItemProps = {
   nombreAnadido?: string;
   onRemove: (id: string) => void;
   onToggle: (id: string, comprado: boolean) => void;
+  onCantidad: (id: string, cantidad: number) => void;
 };
 
 const COLORES_AVATAR: Record<string, string> = {
@@ -33,7 +35,7 @@ function colorParaNombre(nombre: string): string {
   return COLORES_AVATAR[nombre] ?? "bg-zinc-600";
 }
 
-export default function CestaItem({ item, nombreAnadido, onRemove, onToggle }: CestaItemProps) {
+export default function CestaItem({ item, nombreAnadido, onRemove, onToggle, onCantidad }: CestaItemProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -57,11 +59,23 @@ export default function CestaItem({ item, nombreAnadido, onRemove, onToggle }: C
       <div className="flex-1 min-w-0">
         <p className={`text-sm font-medium ${item.comprado ? "text-zinc-500 line-through" : "text-white"}`}>
           {item.products?.nombre ?? "Producto"}
+          {item.comprado && item.cantidad > 1 && ` ×${item.cantidad}`}
         </p>
         {item.comentario_ia && !item.comprado && (
           <p className="text-xs italic leading-snug mt-0.5 text-zinc-400">
             {item.comentario_ia}
           </p>
+        )}
+        {!item.comprado && (
+          <div className="mt-2 inline-flex items-center rounded-lg border border-zinc-700">
+            <button onClick={() => onCantidad(item.id, item.cantidad - 1)} disabled={item.cantidad <= 1} className="p-2.5 text-zinc-300 hover:text-white disabled:opacity-30" aria-label="Quitar uno">
+              <Minus size={16} />
+            </button>
+            <span className="min-w-7 text-center text-sm font-semibold text-white">{item.cantidad}</span>
+            <button onClick={() => onCantidad(item.id, item.cantidad + 1)} disabled={item.cantidad >= 99} className="p-2.5 text-zinc-300 hover:text-white disabled:opacity-30" aria-label="Añadir uno">
+              <Plus size={16} />
+            </button>
+          </div>
         )}
       </div>
 

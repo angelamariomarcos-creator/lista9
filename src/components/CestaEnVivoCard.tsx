@@ -15,12 +15,12 @@ export default function CestaEnVivoCard() {
     async function loadCesta() {
       const { data } = await supabase
         .from('cesta')
-        .select('products(precio)')
+        .select('cantidad, products(precio)')
         .eq('comprado', false);
 
       if (data) {
-        const rows = data as unknown as { products: { precio: number } | null }[];
-        const total = rows.reduce((acc, row) => acc + (row.products?.precio ?? 0), 0);
+        const rows = data as unknown as { cantidad: number; products: { precio: number } | null }[];
+        const total = rows.reduce((acc, row) => acc + (row.products?.precio ?? 0) * row.cantidad, 0);
         setTotalPendiente(total);
         setNumProductos(rows.length);
       }

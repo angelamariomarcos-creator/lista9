@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase";
+import { escucharCesta } from "@/lib/cesta-en-vivo";
 import { elegirFraseSinRepetir, elegirFraseIronicaHome } from "@/lib/frases";
 import { notificarProducto } from "@/lib/notificar";
 import ProductCard from "@/components/ProductCard";
@@ -105,14 +106,7 @@ export default function Home() {
     loadTotalCesta();
     loadDespensa();
 
-    const channel = supabase
-      .channel("cesta-home-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "cesta" }, () => {
-        loadTotalCesta();
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+    return escucharCesta("cesta-home-realtime", loadTotalCesta);
   }, []);
 
   async function handleAdd(product: Product) {

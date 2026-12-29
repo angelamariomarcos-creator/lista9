@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase';
+import { escucharCesta } from "@/lib/cesta-en-vivo";
 
 export default function CestaEnVivoCard() {
   const [totalPendiente, setTotalPendiente] = useState(0);
@@ -28,16 +29,7 @@ export default function CestaEnVivoCard() {
 
     loadCesta();
 
-    const channel = supabase
-      .channel('cesta-dashboard-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cesta' }, () => {
-        loadCesta();
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return escucharCesta("cesta-dashboard-realtime", loadCesta);
   }, []);
 
   return (

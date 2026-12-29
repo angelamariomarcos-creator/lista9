@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase";
+import { escucharCesta } from "@/lib/cesta-en-vivo";
 import CestaItem from "@/components/CestaItem";
 import SeniorRexReaction from "@/components/SeniorRexReaction";
 
@@ -62,33 +63,28 @@ export default function CestaPage() {
     loadMiembros();
     loadCesta();
 
-    const channel = supabase
-      .channel("cesta-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "cesta" },
-        () => {
-          loadCesta();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return escucharCesta("cesta-realtime", loadCesta);
   }, []);
 
   async function handleRemove(id: string) {
     const supabase = createClient();
     const { error } = await supabase.from("cesta").delete().eq("id", id);
-    if (error) console.error("Error al eliminar producto:", error);
+    if (error) {
+      console.error("Error al eliminar producto:", error);
+      return;
+    }
+    setItems((prev) => prev.filter((i) => i.id !== id));
     setRexTrigger((prev) => prev + 1);
   }
 
   async function handleToggle(id: string, comprado: boolean) {
     const supabase = createClient();
     const { error } = await supabase.from("cesta").update({ comprado }).eq("id", id);
-    if (error) console.error("Error al marcar comprado:", error);
+    if (error) {
+      console.error("Error al marcar comprado:", error);
+      return;
+    }
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, comprado } : i)));
   }
 
   async function handleVaciar() {
@@ -104,6 +100,7 @@ export default function CestaPage() {
       .delete()
       .neq("id", "00000000-0000-0000-0000-000000000000");
     if (error) console.error("Error al vaciar cesta:", error);
+    else setItems([]);
     setVaciando(false);
   }
 

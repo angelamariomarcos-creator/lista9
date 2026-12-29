@@ -1,301 +1,234 @@
-﻿"use client";
+"use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import Bocadillo from "@/components/Bocadillo";
+import Cantidad from "@/components/Cantidad";
+import CompraTerminada, { type ResumenCompra } from "@/components/CompraTerminada";
+import DibujoPasillo from "@/components/DibujoPasillo";
+import Hoja from "@/components/Hoja";
+import Rex from "@/components/Rex";
+import { euros } from "@/lib/familia";
+import { ordenPasillo, pasilloDe } from "@/lib/pasillos";
+import { pedirFrases, useRex } from "@/lib/rex";
 import { createClient } from "@/lib/supabase";
-import { escucharCesta } from "@/lib/cesta-en-vivo";
-import CestaItem from "@/components/CestaItem";
-import SeniorRexReaction from "@/components/SeniorRexReaction";
+import { useCesta, type LineaCesta } from "@/lib/use-cesta";
 
-type CestaRow = {
-  id: string;
-  comentario_ia: string | null;
-  comprado: boolean;
-  cantidad: number;
-  anadido_por: string | null;
-  products: {
-    nombre: string;
-    emoji: string;
-    categoria: string;
-    precio: number;
-  } | null;
-};
-
-const MENSAJE_WHATSAPP = "Senior Rex te manda la lista de la compra: https://lista9.vercel.app/cesta";
-const LINK_WHATSAPP = `https://wa.me/?text=${encodeURIComponent(MENSAJE_WHATSAPP)}`;
+const WHATSAPP = `https://wa.me/?text=${encodeURIComponent("Senior Rex te manda la lista de la compra: https://lista9.vercel.app/cesta")}`;
+const COLORES = ["bg-[#dcebc9]", "bg-[#fadbd5]", "bg-[#d3e9f7]", "bg-[#f8e3b8]", "bg-[#e6dcf5]"];
 
 export default function CestaPage() {
-  const [items, setItems] = useState<CestaRow[]>([]);
-  const [miembros, setMiembros] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [rexTrigger, setRexTrigger] = useState(0);
+  const cesta = useCesta("cesta-compra");
+  const [miembros, setMiembros] = useState<{ id: string; nombre: string }[]>([]);
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const [vaciando, setVaciando] = useState(false);
   const [terminando, setTerminando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [vaciando, setVaciando] = useState(false);
-  const [modoPasillos, setModoPasillos] = useState(false);
+  const [resumen, setResumen] = useState<ResumenCompra | null>(null);
 
   useEffect(() => {
-    const supabase = createClient();
-
-    async function loadMiembros() {
-      const { data } = await supabase
-        .from("family_members")
-        .select("user_id, nombre");
-
-      if (data) {
-        const mapa: Record<string, string> = {};
-        data.forEach((m) => {
-          if (m.user_id && m.nombre) mapa[m.user_id] = m.nombre;
-        });
-        setMiembros(mapa);
-      }
-    }
-
-    async function loadCesta() {
-      const { data, error } = await supabase
-        .from("cesta")
-        .select("id, comentario_ia, comprado, cantidad, anadido_por, products(nombre, emoji, categoria, precio)")
-        .order("creado_en", { ascending: false });
-
-      if (!error && data) {
-        setItems(data as unknown as CestaRow[]);
-      }
-      setLoading(false);
-    }
-
-    loadMiembros();
-    loadCesta();
-
-    return escucharCesta("cesta-realtime", loadCesta);
+    createClient()
+      .from("family_members")
+      .select("user_id, nombre")
+      .order("created_at")
+      .then(({ data }) => {
+        if (data) setMiembros(data.filter((m) => m.user_id && m.nombre).map((m) => ({ id: m.user_id, nombre: m.nombre })));
+      });
   }, []);
 
-  async function handleRemove(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase.from("cesta").delete().eq("id", id);
-    if (error) {
-      console.error("Error al eliminar producto:", error);
-      return;
-    }
-    setItems((prev) => prev.filter((i) => i.id !== id));
-    setRexTrigger((prev) => prev + 1);
+  const { lineas } = cesta;
+  const grupos = agrupar(lineas);
+  const vacia = !cesta.cargando && !cesta.fallo && lineas.length === 0;
+  const frases = useRex(vacia ? ["cesta_vacia"] : grupos.map((g) => `cesta:${g.pasillo.nombre}`));
+
+  if (resumen) return <CompraTerminada {...resumen} />;
+
+  const hechos = lineas.filter((l) => l.comprado);
+  const linea = lineas.find((l) => l.id === abierta);
+
+  async function probar(accion: Promise<boolean>) {
+    setAviso("");
+    if (!(await accion)) setAviso("No se ha guardado. Revisa la conexión y prueba otra vez.");
   }
 
-  async function handleToggle(id: string, comprado: boolean) {
-    const supabase = createClient();
-    const { error } = await supabase.rpc("marcar_cesta", { p_id: id, p_comprado: comprado });
-    if (error) {
-      console.error("Error al marcar comprado:", error);
-      return;
-    }
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, comprado } : i)));
-  }
-
-  async function handleCantidad(id: string, cantidad: number) {
-    if (cantidad < 1 || cantidad > 99) return;
-    const anterior = items.find((i) => i.id === id)?.cantidad;
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, cantidad } : i)));
-    const { error } = await createClient().from("cesta").update({ cantidad }).eq("id", id);
-    if (error && anterior) {
-      console.error("Error al cambiar la cantidad:", error);
-      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, cantidad: anterior } : i)));
-    }
-  }
-
-  async function handleTerminar() {
-    if (!window.confirm("¿Compra terminada? Lo marcado sale de la cesta y pasa al historial. Lo pendiente se queda.")) return;
-
+  async function terminar() {
     setTerminando(true);
-    const { data, error } = await createClient().rpc("terminar_compra");
-    setTerminando(false);
-    if (error) {
-      console.error("Error al terminar la compra:", error);
+    setAviso("");
+    const total = hechos.reduce((acc, l) => acc + Number(l.products?.precio ?? 0) * l.cantidad, 0);
+    const { data: enCasa } = await createClient().from("despensa").select("product_id").in("product_id", hechos.map((l) => l.product_id));
+    const guardados = await cesta.terminar();
+    if (guardados === null) {
+      setTerminando(false);
       setAviso("No he podido guardar la compra. No se ha perdido nada, prueba otra vez.");
-    } else {
-      setItems((prev) => prev.filter((i) => !i.comprado));
-      setAviso(`¡Compra terminada! ${data} ${data === 1 ? "producto guardado" : "productos guardados"} en el historial.`);
+      return;
     }
-    setTimeout(() => setAviso(""), 5000);
-  }
-
-  async function handleVaciar() {
-    const confirmar = window.confirm(
-      "¿Seguro que quieres vaciar toda la cesta? Esta acción no se puede deshacer."
-    );
-    if (!confirmar) return;
-
-    setVaciando(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("cesta")
-      .delete()
-      .neq("id", "00000000-0000-0000-0000-000000000000");
-    if (error) console.error("Error al vaciar cesta:", error);
-    else setItems([]);
-    setVaciando(false);
-  }
-
-  const itemsAgrupados = items.reduce<Record<string, CestaRow[]>>((acc, item) => {
-    const categoria = item.products?.categoria ?? "Otros";
-    if (!acc[categoria]) acc[categoria] = [];
-    acc[categoria].push(item);
-    return acc;
-  }, {});
-
-  const numComprados = items.filter((i) => i.comprado).length;
-
-  const totalPendiente = items
-    .filter((i) => !i.comprado)
-    .reduce((acc, i) => acc + (i.products?.precio ?? 0) * i.cantidad, 0);
-
-  const totalComprado = items
-    .filter((i) => i.comprado)
-    .reduce((acc, i) => acc + (i.products?.precio ?? 0) * i.cantidad, 0);
-
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-black text-white flex items-center justify-center">
-        <p className="text-zinc-500">Cargando cesta...</p>
-      </main>
-    );
+    const { compra } = await pedirFrases(["compra"]);
+    window.scrollTo(0, 0);
+    setResumen({ frase: compra, guardados, repuestos: enCasa?.length ?? 0, pendientes: lineas.length - hechos.length, total });
   }
 
   return (
-    <main className="min-h-screen bg-black text-white pb-24">
-      <SeniorRexReaction trigger={rexTrigger} type="no" />
-
-      <div className="sticky top-0 z-10 bg-black border-b border-zinc-800 p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <a href="/" className="text-zinc-400 hover:text-white text-xl" aria-label="Volver al inicio">
-              ←
-            </a>
-            <h1 className="text-xl font-semibold">
-              Tu cesta{" "}
-              <span className="text-zinc-500 text-sm font-normal">
-                ({items.length})
-              </span>
-            </h1>
+    <main className={hechos.length > 0 ? "pb-48" : "pb-28"}>
+      <header className="sticky top-0 z-10 bg-rex text-white">
+        <div className="mx-auto max-w-2xl px-5 pb-4 pt-3">
+          <div className="flex items-center justify-between">
+            <h1 className="font-rex text-[32px]/[44px] font-extrabold">Cesta</h1>
+            {lineas.length > 0 && (
+              <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label="Enviar la lista por WhatsApp" className="flex size-11 items-center justify-center rounded-full bg-rex-oscuro">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 15 V3 M7 8 L12 3 L17 8 M5 13 V21 H19 V13" />
+                </svg>
+              </a>
+            )}
           </div>
-          {items.length > 0 && (
-            <button
-              onClick={handleVaciar}
-              disabled={vaciando}
-              className="text-sm text-red-400 hover:text-red-300 border border-red-900 hover:border-red-700 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
-            >
-              {vaciando ? "Vaciando..." : "Vaciar cesta"}
-            </button>
+          {lineas.length > 0 && (
+            <>
+              <div className="flex items-baseline justify-between">
+                <span className="text-[17px] font-semibold">{hechos.length} de {lineas.length} en el carro</span>
+                <span className="font-rex text-[26px] font-extrabold">{euros(cesta.total)}</span>
+              </div>
+              <div role="progressbar" aria-label="Compra hecha" aria-valuemin={0} aria-valuemax={lineas.length} aria-valuenow={hechos.length} className="mt-1 h-4 overflow-hidden rounded-lg border-2 border-tinta bg-white">
+                <div className="h-full bg-mostaza transition-[width] motion-reduce:transition-none" style={{ width: `${(hechos.length / lineas.length) * 100}%` }} />
+              </div>
+            </>
           )}
         </div>
+      </header>
 
-        {items.length > 0 && (
-          <div className="flex gap-2 mb-3 bg-zinc-900 rounded-xl p-3">
-            <div className="flex-1 text-center">
-              <p className="text-xs text-zinc-500 mb-0.5">Pendiente</p>
-              <p className="text-lg font-bold text-white">{totalPendiente.toFixed(2)} €</p>
-            </div>
-            <div className="w-px bg-zinc-700" />
-            <div className="flex-1 text-center">
-              <p className="text-xs text-zinc-500 mb-0.5">Comprado</p>
-              <p className="text-lg font-bold text-emerald-400">{totalComprado.toFixed(2)} €</p>
-            </div>
-            <div className="w-px bg-zinc-700" />
-            <div className="flex-1 text-center">
-              <p className="text-xs text-zinc-500 mb-0.5">Total</p>
-              <p className="text-lg font-bold text-zinc-300">{(totalPendiente + totalComprado).toFixed(2)} €</p>
-            </div>
-          </div>
-        )}
-
-        {items.length > 0 && (
-          <div className="flex gap-2 mb-3">
-            <button
-              onClick={() => setModoPasillos(false)}
-              className={`flex-1 text-sm py-1.5 rounded-lg transition-colors ${!modoPasillos ? "bg-emerald-600 text-white" : "bg-zinc-800 text-zinc-400 hover:text-white"}`}
-            >
-              Por orden
-            </button>
-            <button
-              onClick={() => setModoPasillos(true)}
-              className={`flex-1 text-sm py-1.5 rounded-lg transition-colors ${modoPasillos ? "bg-emerald-600 text-white" : "bg-zinc-800 text-zinc-400 hover:text-white"}`}
-            >
-              🛒 Por pasillos
-            </button>
-          </div>
-        )}
-
-        <div className="flex gap-2">
-          <a href={LINK_WHATSAPP} target="_blank" rel="noopener noreferrer" className="flex-1 text-center text-sm bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-2 rounded-lg transition-colors">
-            Enviar por WhatsApp
-          </a>
-        </div>
-      </div>
-
-      <div className="p-4 space-y-2">
-        {items.length === 0 && (
-          <p className="text-zinc-500 text-sm text-center mt-10">
-            La cesta esta vacia. Senior Rex espera tus productos.
+      <div className="mx-auto max-w-2xl px-5 pt-4">
+        {cesta.cargando && <p className="py-10 text-center text-gris">Trayendo el carro...</p>}
+        {cesta.fallo && lineas.length === 0 && (
+          <p className="py-10 text-center">
+            No he podido cargar la cesta.{" "}
+            <button onClick={cesta.cargar} className="font-semibold underline">Reintentar</button>
           </p>
         )}
-
-        {!modoPasillos ? (
-          <AnimatePresence>
-            {items.map((item) => (
-              <CestaItem
-                key={item.id}
-                item={item}
-                nombreAnadido={item.anadido_por ? miembros[item.anadido_por] : undefined}
-                onRemove={handleRemove}
-                onToggle={handleToggle}
-                onCantidad={handleCantidad}
-              />
-            ))}
-          </AnimatePresence>
-        ) : (
-          <div className="space-y-4">
-            {Object.entries(itemsAgrupados)
-              .sort((a, b) => a[0].localeCompare(b[0]))
-              .map(([categoria, catItems]) => (
-                <div key={categoria}>
-                  <h2 className="text-xs font-medium text-emerald-400 uppercase tracking-wide mb-2">
-                    {categoria} ({catItems.length})
-                  </h2>
-                  <div className="space-y-2">
-                    <AnimatePresence>
-                      {catItems.map((item) => (
-                        <CestaItem
-                          key={item.id}
-                          item={item}
-                          nombreAnadido={item.anadido_por ? miembros[item.anadido_por] : undefined}
-                          onRemove={handleRemove}
-                          onToggle={handleToggle}
-                onCantidad={handleCantidad}
-                        />
-                      ))}
-                    </AnimatePresence>
-                  </div>
+        {vacia && (
+          <div className="pt-6">
+            <div className="relative h-[300px] overflow-hidden">
+              <Rex gesto="duda" className="absolute left-0 top-0 w-[150px]" />
+              {frases.cesta_vacia && (
+                <div className="absolute left-[176px] right-0 top-10">
+                  <Bocadillo cola="izquierda">{frases.cesta_vacia}</Bocadillo>
                 </div>
-              ))}
+              )}
+            </div>
+            <Link href="/" className="flex h-[58px] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
+              Añadir productos
+            </Link>
           </div>
+        )}
+
+        <div className="flex flex-col gap-4">
+          {grupos.map(({ pasillo, items }) => (
+            <section key={pasillo.slug}>
+              <div className="mb-1.5 flex items-center gap-2.5">
+                <DibujoPasillo pasillo={pasillo} className="size-[50px] flex-none" />
+                <div className="min-w-0">
+                  <h2 className="font-rex text-xl/[23px] font-bold">{pasillo.nombre}</h2>
+                  <p className="text-sm/[18px] text-[#3c4634]">{frases[`cesta:${pasillo.nombre}`]}</p>
+                </div>
+              </div>
+              <ul className="overflow-hidden rounded-[18px] bg-white">
+                {items.map((l) => {
+                  const nombre = l.products?.nombre ?? "Producto";
+                  const quien = miembros.findIndex((m) => m.id === l.anadido_por);
+                  return (
+                    <li key={l.id} className="flex items-center border-b border-linea last:border-0">
+                      <button onClick={() => probar(cesta.marcar(l.id, !l.comprado))} aria-pressed={l.comprado} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3.5 text-left">
+                        <span className={`flex size-[30px] flex-none items-center justify-center rounded-[10px] border-2 border-tinta ${l.comprado ? "bg-rex" : "bg-white"}`}>
+                          {l.comprado && (
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M4 13 L10 19 L20 6" />
+                            </svg>
+                          )}
+                        </span>
+                        <span className={`min-w-0 flex-1 text-[17px]/[21px] font-semibold ${l.comprado ? "text-gris line-through" : ""}`}>{nombre}</span>
+                        {quien >= 0 && (
+                          <span title={`Lo pidió ${miembros[quien].nombre}`} className={`flex size-[26px] flex-none items-center justify-center rounded-full text-[13px] font-bold ${COLORES[quien % COLORES.length]}`}>
+                            <span aria-hidden="true">{miembros[quien].nombre[0]}</span>
+                            <span className="sr-only">Lo pidió {miembros[quien].nombre}</span>
+                          </span>
+                        )}
+                      </button>
+                      <button onClick={() => setAbierta(l.id)} aria-label={`${nombre}: ${l.cantidad}. Cambiar cantidad o quitar`} className="flex min-h-14 min-w-14 flex-none items-center justify-center px-2">
+                        <span className="rounded-lg bg-papel px-2 py-0.5 font-rex text-lg font-extrabold">×{l.cantidad}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        {lineas.length > 0 && (
+          <button onClick={() => setVaciando(true)} className="mx-auto mt-6 block h-11 px-4 font-semibold text-gris underline">
+            Vaciar la cesta
+          </button>
         )}
       </div>
 
-      {aviso && (
-        <p role="status" className="fixed top-20 left-4 right-4 z-50 mx-auto max-w-sm text-center rounded-lg border border-emerald-900 bg-emerald-950 px-4 py-3 text-sm text-emerald-100 shadow-xl">
-          🦖 {aviso}
-        </p>
+      {(hechos.length > 0 || aviso) && (
+        <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 bg-papel px-5 py-2.5">
+          <div className="mx-auto max-w-[calc(42rem-2.5rem)]">
+            {aviso && <p role="alert" className="pb-2 text-center font-semibold text-carro-oscuro">{aviso}</p>}
+            {hechos.length > 0 && (
+              <button onClick={terminar} disabled={terminando} className="h-[58px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold disabled:opacity-60">
+                {terminando ? "Guardando la compra..." : "Compra terminada"}
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
-      {numComprados > 0 && (
-        <div className="fixed bottom-0 inset-x-0 z-20 bg-black border-t border-zinc-800 p-4">
+      {linea && (
+        <Hoja titulo={linea.products?.nombre ?? "Producto"} onCerrar={() => setAbierta(null)}>
+          <div className="flex items-center justify-between">
+            <span className="text-lg">{euros(Number(linea.products?.precio ?? 0) * linea.cantidad)}</span>
+            <Cantidad cantidad={linea.cantidad} nombre={linea.products?.nombre ?? "producto"} onCambiar={(n) => probar(cesta.cambiarCantidad(linea.id, n))} />
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${linea.products?.nombre ?? ""} precio supermercado`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-[52px] items-center justify-center rounded-2xl bg-papel font-semibold"
+            >
+              Buscar precio
+            </a>
+            <button onClick={() => probar(cesta.quitar(linea.id))} className="h-[52px] rounded-2xl bg-papel font-semibold text-carro-oscuro">
+              Quitar de la cesta
+            </button>
+          </div>
+        </Hoja>
+      )}
+
+      {vaciando && (
+        <Hoja titulo="¿Vaciar la cesta?" onCerrar={() => setVaciando(false)}>
+          <p className="mb-5 text-lg">Se borran los {lineas.length} productos de los dos móviles y no se guardan en el historial.</p>
           <button
-            onClick={handleTerminar}
-            disabled={terminando}
-            className="block w-full max-w-md mx-auto bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-3 rounded-lg font-medium transition-colors"
+            onClick={() => {
+              setVaciando(false);
+              probar(cesta.vaciar());
+            }}
+            className="h-[58px] w-full rounded-[18px] bg-carro-oscuro font-rex text-xl font-bold text-white"
           >
-            {terminando ? "Guardando..." : `Compra terminada (${numComprados})`}
+            Vaciar la cesta
           </button>
-        </div>
+        </Hoja>
       )}
     </main>
   );
+}
+
+function agrupar(lineas: LineaCesta[]) {
+  const mapa = new Map<string, LineaCesta[]>();
+  for (const l of lineas) {
+    const categoria = l.products?.categoria ?? "Otros";
+    mapa.set(categoria, [...(mapa.get(categoria) ?? []), l]);
+  }
+  return [...mapa]
+    .sort((a, b) => ordenPasillo(a[0]) - ordenPasillo(b[0]))
+    .map(([categoria, items]) => ({ pasillo: pasilloDe(categoria), items }));
 }

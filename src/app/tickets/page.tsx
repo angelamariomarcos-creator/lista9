@@ -1,186 +1,129 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import Volver from "@/components/Volver";
+import { FAMILY_ID, euros } from "@/lib/familia";
 import { createClient } from "@/lib/supabase";
 
-type ItemTicket = {
-  nombre: string;
-  categoria: string;
-  precio: string;
-};
+type Item = { nombre: string; categoria: string; precio: string };
 
 const CATEGORIAS = [
-  "Bebidas",
-  "Limpieza",
-  "Carne",
-  "Pescado",
-  "Fruteria",
-  "Lacteos",
-  "Despensa",
-  "Higiene",
-  "Otros",
+  ["Despensa", "Despensa"],
+  ["Fruteria", "Frutería"],
+  ["Verdura", "Verdura"],
+  ["Panaderia", "Panadería"],
+  ["Lacteos", "Lácteos"],
+  ["Carne", "Carnicería"],
+  ["Pescado", "Pescadería"],
+  ["Congelados", "Congelados"],
+  ["Bebidas", "Bebidas"],
+  ["Limpieza", "Limpieza"],
+  ["Higiene", "Higiene"],
+  ["Otros", "Otros"],
 ];
+
+const vacio = (): Item => ({ nombre: "", categoria: "Despensa", precio: "" });
+const aNumero = (s: string) => parseFloat(s.replace(",", ".")) || 0;
+const CAMPO = "h-12 rounded-xl border-2 border-linea bg-white px-3 text-base focus:border-tinta focus:outline-none";
 
 export default function TicketsPage() {
   const router = useRouter();
   const [foto, setFoto] = useState<File | null>(null);
-  const [items, setItems] = useState<ItemTicket[]>([
-    { nombre: "", categoria: "Despensa", precio: "" },
-  ]);
+  const [items, setItems] = useState<Item[]>([vacio()]);
   const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
 
-  function actualizarItem(index: number, campo: keyof ItemTicket, valor: string) {
-    const nuevos = [...items];
-    nuevos[index][campo] = valor;
-    setItems(nuevos);
-  }
+  const total = items.reduce((acc, i) => acc + aNumero(i.precio), 0);
+  const cambiar = (n: number, campo: keyof Item, valor: string) =>
+    setItems((prev) => prev.map((item, i) => (i === n ? { ...item, [campo]: valor } : item)));
 
-  function anadirFila() {
-    setItems([...items, { nombre: "", categoria: "Despensa", precio: "" }]);
-  }
-
-  function quitarFila(index: number) {
-    setItems(items.filter((_, i) => i !== index));
-  }
-
-  const total = items.reduce((acc, item) => acc + (parseFloat(item.precio) || 0), 0);
-
-  async function handleGuardar() {
+  async function guardar() {
+    if (total <= 0) return setError("Pon al menos un precio.");
     setGuardando(true);
+    setError("");
     const supabase = createClient();
 
-    let imagenUrl: string | null = null;
-
+    let imagen: string | null = null;
     if (foto) {
-      const nombreArchivo = `${Date.now()}-${foto.name}`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("tickets")
-        .upload(nombreArchivo, foto);
-
-      if (uploadError) {
-        console.error("Error al subir la foto:", uploadError);
-      } else if (uploadData) {
-        const { data: urlData } = supabase.storage
-          .from("tickets")
-          .getPublicUrl(uploadData.path);
-        imagenUrl = urlData.publicUrl;
+      const extension = foto.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "jpg";
+      const { data, error } = await supabase.storage.from("tickets").upload(`${crypto.randomUUID()}.${extension}`, foto);
+      if (error) {
+        console.error("Error al subir la foto:", error);
+        setGuardando(false);
+        return setError("No se ha podido subir la foto. Prueba otra vez o quítala.");
       }
+      imagen = data.path;
     }
 
-    const { data: ticketData, error: ticketError } = await supabase
+    const { data: ticket, error: errorTicket } = await supabase
       .from("tickets")
-      .insert({
-        family_id: "a3e746d1-2cac-4f07-a988-de3678c1fe00",
-        imagen_url: imagenUrl,
-        total: total,
-      })
-      .select()
+      .insert({ family_id: FAMILY_ID, imagen_url: imagen, total })
+      .select("id")
       .single();
-
-    if (ticketError || !ticketData) {
-      console.error("Error al guardar el ticket:", ticketError);
+    if (errorTicket) {
+      console.error("Error al guardar el ticket:", errorTicket);
       setGuardando(false);
-      return;
+      return setError("No se ha guardado el ticket. Prueba otra vez.");
     }
 
-    const itemsValidos = items.filter((i) => i.nombre.trim() !== "");
-
-    if (itemsValidos.length > 0) {
-      const { error: itemsError } = await supabase.from("ticket_items").insert(
-        itemsValidos.map((i) => ({
-          ticket_id: ticketData.id,
-          nombre_producto: i.nombre,
-          categoria: i.categoria,
-          precio: parseFloat(i.precio) || 0,
-        }))
-      );
-
-      if (itemsError) {
-        console.error("Error al guardar los productos:", itemsError);
-      }
-    }
-
-    setGuardando(false);
+    const { error: errorItems } = await supabase.from("ticket_items").insert(
+      items
+        .filter((i) => i.nombre.trim() || aNumero(i.precio) > 0)
+        .map((i) => ({ ticket_id: ticket.id, nombre_producto: i.nombre.trim() || "Sin nombre", categoria: i.categoria, precio: aNumero(i.precio) }))
+    );
+    if (errorItems) console.error("Error al guardar el detalle:", errorItems);
     router.push("/gastos");
   }
 
   return (
-    <main className="min-h-screen bg-black text-white pb-24 p-4">
-      <div className="flex items-center gap-2 mb-4">
-        <a href="/" className="text-zinc-400 hover:text-white text-xl" aria-label="Volver al inicio">
-          ←
-        </a>
-        <h1 className="text-xl font-semibold">Añadir ticket</h1>
-      </div>
+    <main className="mx-auto max-w-2xl px-5 pb-28 pt-3">
+      <Volver />
+      <h1 className="font-rex text-[32px]/[38px] font-extrabold">Apuntar un ticket</h1>
+      <p className="mb-5 text-gris">Pon cada producto o solo el total de cada pasillo.</p>
 
-      <div className="mb-4">
-        <label className="block text-sm text-zinc-400 mb-2">Foto del ticket (opcional)</label>
+      <ul className="flex flex-col gap-3">
+        {items.map((item, n) => (
+          <li key={n} className="rounded-[18px] bg-white p-3">
+            <div className="flex gap-2">
+              <input aria-label={`Producto ${n + 1}`} placeholder="Producto" value={item.nombre} onChange={(e) => cambiar(n, "nombre", e.target.value)} className={`${CAMPO} min-w-0 flex-1`} />
+              {items.length > 1 && (
+                <button onClick={() => setItems((prev) => prev.filter((_, i) => i !== n))} aria-label={`Quitar producto ${n + 1}`} className="size-12 flex-none font-rex text-xl font-bold text-carro-oscuro">
+                  ✕
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <select aria-label={`Pasillo ${n + 1}`} value={item.categoria} onChange={(e) => cambiar(n, "categoria", e.target.value)} className={`${CAMPO} min-w-0 flex-1`}>
+                {CATEGORIAS.map(([valor, nombre]) => (
+                  <option key={valor} value={valor}>{nombre}</option>
+                ))}
+              </select>
+              <input aria-label={`Precio ${n + 1}`} inputMode="decimal" placeholder="0,00 €" value={item.precio} onChange={(e) => cambiar(n, "precio", e.target.value)} className={`${CAMPO} w-28 text-right`} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <button onClick={() => setItems((prev) => [...prev, vacio()])} className="mt-2 h-12 font-semibold underline">
+        Añadir otra línea
+      </button>
+
+      <label className="mt-3 block font-semibold">
+        Foto del ticket, si quieres guardarla
         <input
           type="file"
           accept="image/*"
-          capture="environment"
           onChange={(e) => setFoto(e.target.files?.[0] ?? null)}
-          className="w-full text-sm text-zinc-400"
+          className="mt-1.5 block w-full text-gris file:mr-3 file:h-11 file:rounded-full file:border-2 file:border-solid file:border-tinta file:bg-white file:px-4 file:font-semibold file:text-tinta"
         />
+      </label>
+
+      <div className="mt-6 flex items-baseline justify-between border-t-2 border-dashed border-tinta pt-3 font-rex font-extrabold">
+        <span className="text-[22px]">Total</span>
+        <span className="text-[30px]">{euros(total)}</span>
       </div>
-
-      <div className="space-y-2 mb-4">
-        {items.map((item, index) => (
-          <div key={index} className="flex gap-2 items-center">
-            <input
-              type="text"
-              placeholder="Producto"
-              value={item.nombre}
-              onChange={(e) => actualizarItem(index, "nombre", e.target.value)}
-              className="flex-1 rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm"
-            />
-            <select
-              value={item.categoria}
-              onChange={(e) => actualizarItem(index, "categoria", e.target.value)}
-              className="rounded-lg bg-zinc-900 border border-zinc-800 px-2 py-2 text-sm"
-            >
-              {CATEGORIAS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              step="0.01"
-              placeholder="€"
-              value={item.precio}
-              onChange={(e) => actualizarItem(index, "precio", e.target.value)}
-              className="w-20 rounded-lg bg-zinc-900 border border-zinc-800 px-2 py-2 text-sm"
-            />
-            <button
-              onClick={() => quitarFila(index)}
-              className="text-zinc-500 hover:text-red-400 px-2"
-              aria-label="Quitar"
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-      </div>
-
-      <button
-        onClick={anadirFila}
-        className="text-sm text-emerald-500 hover:text-emerald-400 mb-6"
-      >
-        + Añadir producto
-      </button>
-
-      <div className="text-lg font-semibold mb-4">
-        Total: {total.toFixed(2)} €
-      </div>
-
-      <button
-        onClick={handleGuardar}
-        disabled={guardando}
-        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-lg font-medium disabled:opacity-50"
-      >
+      {error && <p role="alert" className="mt-1 font-semibold text-carro-oscuro">{error}</p>}
+      <button onClick={guardar} disabled={guardando} className="mt-3 h-[58px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold disabled:opacity-60">
         {guardando ? "Guardando..." : "Guardar ticket"}
       </button>
     </main>

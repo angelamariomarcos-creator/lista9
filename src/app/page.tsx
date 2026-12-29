@@ -1,297 +1,155 @@
-﻿"use client";
+"use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import Bocadillo from "@/components/Bocadillo";
+import DibujoPasillo from "@/components/DibujoPasillo";
+import ListaProductos from "@/components/ListaProductos";
+import Rex from "@/components/Rex";
+import { euros } from "@/lib/familia";
+import { PASILLOS, sinTildes } from "@/lib/pasillos";
+import { useRex } from "@/lib/rex";
+import { calcularSugerencias, type Sugerencia } from "@/lib/sugerencias";
 import { createClient } from "@/lib/supabase";
-import { escucharCesta } from "@/lib/cesta-en-vivo";
-import { elegirFraseIronicaHome } from "@/lib/frases";
-import { anadirProducto } from "@/lib/anadir";
-import ProductCard from "@/components/ProductCard";
-import SeniorRexReaction from "@/components/SeniorRexReaction";
-import PrediccionRex from "@/components/PrediccionRex";
-import SeniorRexBanner from "@/components/SeniorRexBanner";
-import CestaEnVivoCard from "@/components/CestaEnVivoCard";
-import GastoSemanalCard from "@/components/GastoSemanalCard";
-import ProductosMasCompradosCard from "@/components/ProductosMasCompradosCard";
-import RankingFamiliarCard from "@/components/RankingFamiliarCard";
+import { useCesta, type Producto } from "@/lib/use-cesta";
 
-type Product = {
-  id: string;
-  nombre: string;
-  categoria: string;
-  emoji: string;
-  precio: number;
-};
-
-const CATEGORIA_ICONOS: Record<string, string> = {
-  "Bebidas": "/categorias/bebidas.png",
-  "Carnicería": "/categorias/carniceria.png",
-  "Congelados": "/categorias/congelados.png",
-  "Despensa": "/categorias/despensa.png",
-  "Frutería": "/categorias/fruteria.png",
-  "Higiene": "/categorias/higiene.png",
-  "Lácteos": "/categorias/lacteos.png",
-  "Limpieza": "/categorias/limpieza.png",
-  "Panadería": "/categorias/panaderia.png",
-  "Pescadería": "/categorias/pescaderia.png",
-  "Verdura": "/categorias/verdura.png",
-};
-
-export default function Home() {
-  const pathname = usePathname();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [addingId, setAddingId] = useState<string | null>(null);
-  const [rexTrigger, setRexTrigger] = useState(0);
-  const [categoriaActiva, setCategoriaActiva] = useState<string | null>(null);
-  const [totalCesta, setTotalCesta] = useState(0);
-  const [despensaIds, setDespensaIds] = useState<Set<string>>(new Set());
-  const [despensaRowIds, setDespensaRowIds] = useState<Record<string, string>>({});
-  const [despensaEstados, setDespensaEstados] = useState<Record<string, string>>({});
-  const [fraseIronica, setFraseIronica] = useState<string>("");
-  const [toastFrase, setToastFrase] = useState<string>("");
-  useEffect(() => {
-    if (pathname === "/") {
-      elegirFraseIronicaHome().then(setFraseIronica);
-    }
-  }, [pathname]);
+export default function Inicio() {
+  const cesta = useCesta("cesta-inicio");
+  const frases = useRex(["inicio"]);
+  const [respuesta, setRespuesta] = useState("");
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [sugerencias, setSugerencias] = useState<Sugerencia[]>([]);
+  const [busqueda, setBusqueda] = useState("");
 
   useEffect(() => {
-    const supabase = createClient();
-    elegirFraseIronicaHome().then(setFraseIronica);
-
-    async function loadProducts() {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .order("categoria")
-        .order("nombre");
-      if (!error && data) setProducts(data);
-      setLoading(false);
-    }
-
-    async function loadTotalCesta() {
-      const { data } = await supabase
-        .from("cesta")
-        .select("cantidad, products(precio)")
-        .eq("comprado", false);
-      if (data) {
-        const total = (data as unknown as { cantidad: number; products: { precio: number } | null }[])
-          .reduce((acc, row) => acc + (row.products?.precio ?? 0) * row.cantidad, 0);
-        setTotalCesta(total);
-      }
-    }
-
-    async function loadDespensa() {
-      const { data } = await supabase
-        .from("despensa")
-        .select("id, product_id, estado")
-        .eq("family_id", "a3e746d1-2cac-4f07-a988-de3678c1fe00");
-      if (data) {
-        const ids = new Set(data.map((d) => d.product_id as string));
-        const rowIds: Record<string, string> = {};
-        const estados: Record<string, string> = {};
-        data.forEach((d) => {
-          rowIds[d.product_id as string] = d.id as string;
-          estados[d.product_id as string] = d.estado as string;
-        });
-        setDespensaIds(ids);
-        setDespensaRowIds(rowIds);
-        setDespensaEstados(estados);
-      }
-    }
-
-    loadProducts();
-    loadTotalCesta();
-    loadDespensa();
-
-    return escucharCesta("cesta-home-realtime", loadTotalCesta);
+    createClient()
+      .from("products")
+      .select("id, nombre, categoria, emoji, precio")
+      .order("nombre")
+      .then(({ data, error }) => {
+        if (error) console.error("Error al cargar los productos:", error);
+        else setProductos(data as Producto[]);
+      });
+    calcularSugerencias().then(setSugerencias);
   }, []);
 
-  async function handleAdd(product: Product) {
-    setAddingId(product.id);
-    const frase = await anadirProducto(product.id, product.nombre);
-    setAddingId(null);
-    setToastFrase(frase ?? `No he podido añadir ${product.nombre}. Prueba otra vez.`);
-    setTimeout(() => setToastFrase(""), 3000);
-    if (frase) setRexTrigger((prev) => prev + 1);
+  const texto = sinTildes(busqueda);
+  const encontrados = texto ? productos.filter((p) => sinTildes(p.nombre).includes(texto)) : [];
+  const pendientes = cesta.lineas.filter((l) => !l.comprado);
+  const totalPendiente = pendientes.reduce((acc, l) => acc + Number(l.products?.precio ?? 0) * l.cantidad, 0);
+  const unidades = pendientes.reduce((acc, l) => acc + l.cantidad, 0);
+  const faltan = sugerencias.filter((s) => !cesta.lineas.some((l) => l.product_id === s.id));
+  // Siempre a pares, para que no quede un hueco
+  const sugeridos = faltan.slice(0, faltan.length >= 4 ? 4 : 2);
+
+  async function anadirSugerencia(s: Sugerencia) {
+    const frase = await cesta.anadir(s);
+    setRespuesta(frase ?? `No he podido añadir ${s.nombre}. Prueba otra vez.`);
   }
 
-  async function handleDespensa(product: Product, estado: string) {
-    const supabase = createClient();
-
-    if (estado === "quitar") {
-      const rowId = despensaRowIds[product.id];
-      await supabase.from("despensa").delete().eq("id", rowId);
-      setDespensaIds((prev) => { const next = new Set(prev); next.delete(product.id); return next; });
-      setDespensaRowIds((prev) => { const next = { ...prev }; delete next[product.id]; return next; });
-      setDespensaEstados((prev) => { const next = { ...prev }; delete next[product.id]; return next; });
-      return;
-    }
-
-    if (despensaIds.has(product.id)) {
-      const rowId = despensaRowIds[product.id];
-      await supabase.from("despensa").update({ estado }).eq("id", rowId);
-      setDespensaEstados((prev) => ({ ...prev, [product.id]: estado }));
-    } else {
-      const { data } = await supabase.from("despensa").insert({
-        product_id: product.id,
-        family_id: "a3e746d1-2cac-4f07-a988-de3678c1fe00",
-        estado,
-      }).select().single();
-
-      if (data) {
-        setDespensaIds((prev) => new Set([...prev, product.id]));
-        setDespensaRowIds((prev) => ({ ...prev, [product.id]: data.id }));
-        setDespensaEstados((prev) => ({ ...prev, [product.id]: estado }));
-      }
-    }
-  }
-
-  const categorias = Array.from(new Set(products.map((p) => p.categoria))).sort();
-
-  const filtered = products.filter((p) => {
-    const matchSearch = p.nombre.toLowerCase().includes(search.toLowerCase());
-    const matchCategoria = categoriaActiva ? p.categoria === categoriaActiva : true;
-    return matchSearch && matchCategoria;
-  });
-
-  const grouped = filtered.reduce<Record<string, Product[]>>((acc, p) => {
-    if (!acc[p.categoria]) acc[p.categoria] = [];
-    acc[p.categoria].push(p);
-    return acc;
-  }, {});
-
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-black text-white flex items-center justify-center">
-        <p className="text-zinc-500">Cargando productos...</p>
-      </main>
-    );
-  }
+  const dice = respuesta || frases.inicio;
 
   return (
-    <main className="min-h-screen bg-black text-white pb-24">
-      <SeniorRexReaction trigger={rexTrigger} type="yes" />
-
-      {toastFrase && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-xs text-center rounded-lg border border-emerald-900 bg-emerald-950/90 px-4 py-2 text-sm text-emerald-200 shadow-xl">
-          🦖 {toastFrase}
-        </div>
-      )}
-
-      <div className="sticky top-0 z-10 bg-black border-b border-zinc-800 p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h1 className="text-xl font-semibold">Lista de la Compra 9.0</h1>
-          <div className="flex items-center gap-2">
-            {totalCesta > 0 && (
-              <span className="text-sm font-medium text-emerald-400 bg-emerald-950 px-2 py-1 rounded-lg">
-                ~{totalCesta.toFixed(2)} €
-              </span>
-            )}
-            <a href="/despensa" className="text-xs text-blue-400 hover:text-blue-300 bg-blue-950 px-2 py-1 rounded-lg transition-colors">
-              🏠 {despensaIds.size}
-            </a>
+    <main className="pb-44">
+      <header className="overflow-hidden bg-rex">
+        <div className="relative mx-auto h-[236px] max-w-2xl">
+          <Rex className="absolute right-0.5 top-[52px] w-[156px]" />
+          <div className="flex items-center justify-between px-5 pt-4">
+            <h1 className="font-rex text-[28px]/[34px] font-extrabold text-white">La Lista 9.0</h1>
+            <Link href="/cuenta" aria-label="Tu cuenta" className="flex size-11 items-center justify-center rounded-full border-2 border-tinta bg-mostaza">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21 q0 -7 8 -7 q8 0 8 7" />
+              </svg>
+            </Link>
           </div>
+          {dice && (
+            <div aria-live="polite" className="absolute left-5 top-[72px] w-[calc(100%-182px)] max-w-sm">
+              <Bocadillo key={dice}>{dice}</Bocadillo>
+            </div>
+          )}
         </div>
-        <input
-          type="text"
-          placeholder="Buscar producto..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setCategoriaActiva(null); }}
-          className="w-full rounded-lg bg-zinc-900 border border-zinc-800 px-4 py-2 text-sm focus:outline-none focus:border-emerald-600"
-        />
+      </header>
+
+      <div className="mx-auto max-w-2xl px-5">
+        <label className="relative z-10 -mt-7 flex h-[54px] items-center gap-2.5 rounded-full border-2 border-tinta bg-white px-4">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M16.5 16.5 L21 21" />
+          </svg>
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            aria-label="Buscar producto"
+            placeholder="¿Qué falta en casa?"
+            className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-gris"
+          />
+        </label>
+
+        {texto ? (
+          <section className="mt-5" aria-label="Resultados">
+            {encontrados.length > 0 ? (
+              <ListaProductos productos={encontrados} cesta={cesta} onRex={setRespuesta} />
+            ) : (
+              productos.length > 0 && <p className="py-8 text-center text-gris">No hay nada que se llame “{busqueda}”. Prueba con otra palabra.</p>
+            )}
+          </section>
+        ) : (
+          <>
+            {faltan.length > 0 && (
+              <section className="mt-5">
+                <h2 className="mb-1.5 font-rex text-[19px] font-bold">Rex se huele que falta</h2>
+                <ul className="grid grid-cols-2 gap-2.5">
+                  {sugeridos.map((s) => (
+                    <li key={s.id}>
+                      <button onClick={() => anadirSugerencia(s)} className="flex h-full min-h-14 w-full items-center gap-2 rounded-2xl bg-white px-2.5 py-2 text-left">
+                        <span aria-hidden="true" className="text-2xl">{s.emoji}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px]/[18px] font-semibold">{s.nombre}</span>
+                          <span className="block text-[13px]/[16px] text-gris">{s.dias === 1 ? "Hace 1 día" : `Hace ${s.dias} días`}</span>
+                        </span>
+                        <span aria-hidden="true" className="font-rex text-2xl font-bold text-rex">+</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section className="mt-5">
+              <h2 className="mb-1.5 font-rex text-[19px] font-bold">Pasillos</h2>
+              <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-3">
+                {PASILLOS.map((p) => (
+                  <li key={p.slug}>
+                    <Link href={`/pasillo/${p.slug}`} className={`flex h-[88px] flex-col items-center gap-0.5 rounded-2xl pt-1.5 ${p.fondo}`}>
+                      <DibujoPasillo pasillo={p} />
+                      <span className="text-[13px]/[16px] font-semibold">{p.nombre}</span>
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <Link href="/historial" className="flex h-[88px] flex-col items-center gap-0.5 rounded-2xl bg-white pt-1.5">
+                    <svg aria-hidden="true" viewBox="0 0 54 54" className="size-14" fill="#f5c944" stroke="#1c2415" strokeWidth="2.500" strokeLinejoin="round">
+                      <path d="M27 8 L33 20 L46 22 L36.500 31 L39 44 L27 38 L15 44 L17.500 31 L8 22 L21 20 Z" />
+                    </svg>
+                    <span className="text-[13px]/[16px] font-semibold">Lo de siempre</span>
+                  </Link>
+                </li>
+              </ul>
+            </section>
+          </>
+        )}
       </div>
 
-      <PrediccionRex onAdd={handleAdd} />
-
-      {!categoriaActiva && !search && (
-        <div className="p-4">
-          <SeniorRexBanner />
-
-          {fraseIronica && (
-            <div className="mt-4 mb-2 flex items-start gap-2 rounded-lg border border-emerald-900 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-200">
-              <span>🦖</span>
-              <span>{fraseIronica}</span>
-            </div>
-          )}
-
-          <p className="text-xs text-zinc-500 uppercase tracking-wide mb-3 mt-4">Categorías</p>
-          <div className="flex gap-2.5 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
-            {categorias.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setCategoriaActiva(cat)}
-                className="flex-shrink-0 px-4 py-2.5 rounded-full bg-zinc-900 border border-zinc-800 hover:border-emerald-600 hover:bg-zinc-800 transition-colors"
-              >
-                <span className="font-brand font-semibold text-sm tracking-wide text-zinc-200 whitespace-nowrap">
-                  {cat}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-8">
-            <h2 className="font-brand text-2xl font-bold mb-1 text-white uppercase">La Lista 9.0</h2>
-            <p className="text-zinc-500 mb-6 text-sm">La compra semanal más fácil</p>
-
-            <div className="flex flex-col gap-4">
-              <CestaEnVivoCard />
-              <GastoSemanalCard />
-              <ProductosMasCompradosCard />
-              <RankingFamiliarCard />
-
-              <section className="bg-white rounded-2xl shadow-sm p-6">
-                <h3 className="text-lg font-semibold mb-2 text-zinc-900">Predicción del próximo mes</h3>
-                <p className="text-gray-400 text-sm">Próximamente — predicción + comentario de Senior Rex</p>
-              </section>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {(categoriaActiva || search) && (
-        <div className="p-4 space-y-6">
-          {categoriaActiva && (
-            <button
-              onClick={() => setCategoriaActiva(null)}
-              className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors mb-2"
-            >
-              ← {categoriaActiva}
-            </button>
-          )}
-          {Object.entries(grouped).map(([categoria, items]) => (
-            <section key={categoria}>
-              <h2 className="text-sm font-medium text-zinc-400 uppercase tracking-wide mb-2">
-                {categoria}
-              </h2>
-              <div className="grid grid-cols-3 gap-2">
-                {items.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onAdd={handleAdd}
-                    onDespensa={handleDespensa}
-                    isAdding={addingId === product.id}
-                    enDespensa={despensaIds.has(product.id)}
-                    estadoDespensa={despensaEstados[product.id]}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 px-5 pb-3">
+        <Link href="/cesta" className="mx-auto flex h-[58px] max-w-[calc(42rem-2.5rem)] items-center justify-between rounded-[18px] border-2 border-tinta bg-mostaza px-4 font-rex">
+          <span className="text-lg font-bold">
+            {cesta.cargando ? "Contando la cesta..." : unidades === 0 ? "La cesta está vacía" : unidades === 1 ? "1 cosa en la cesta" : `${unidades} cosas en la cesta`}
+          </span>
+          {unidades > 0 && <span className="text-[22px] font-extrabold">{euros(totalPendiente)}</span>}
+        </Link>
+      </div>
     </main>
   );
 }
-
-
-
-
-
-
-
-
-

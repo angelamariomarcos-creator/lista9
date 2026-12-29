@@ -1,201 +1,175 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import Bocadillo from "@/components/Bocadillo";
+import DibujoPasillo from "@/components/DibujoPasillo";
+import Rex from "@/components/Rex";
+import { euros } from "@/lib/familia";
+import { pasilloDe } from "@/lib/pasillos";
+import { useRex } from "@/lib/rex";
 import { createClient } from "@/lib/supabase";
 
 type Ticket = {
   id: string;
-  imagen_url: string | null;
   total: number;
   creado_en: string;
+  ticket_items: { nombre_producto: string; categoria: string; precio: number }[];
 };
 
-type ItemConCategoria = {
-  categoria: string;
-  precio: number;
-};
-
-type TicketItemCompleto = {
-  nombre_producto: string;
-  categoria: string;
-  precio: number;
-  tickets: { creado_en: string; total: number } | null;
-};
+const SEMANAS = [
+  [1, 7],
+  [8, 14],
+  [15, 21],
+  [22, 31],
+];
 
 export default function GastosPage() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [porCategoria, setPorCategoria] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
+  const [tickets, setTickets] = useState<Ticket[] | null>(null);
+  const [fallo, setFallo] = useState(false);
 
   useEffect(() => {
-    const supabase = createClient();
-
-    async function cargar() {
-      const inicioMes = new Date();
-      inicioMes.setDate(1);
-      inicioMes.setHours(0, 0, 0, 0);
-
-      const { data: ticketsData } = await supabase
-        .from("tickets")
-        .select("id, imagen_url, total, creado_en")
-        .gte("creado_en", inicioMes.toISOString())
-        .order("creado_en", { ascending: false });
-
-      if (ticketsData) setTickets(ticketsData);
-
-      const { data: itemsData } = await supabase
-        .from("ticket_items")
-        .select("categoria, precio, tickets!inner(creado_en)")
-        .gte("tickets.creado_en", inicioMes.toISOString());
-
-      if (itemsData) {
-        const agrupado: Record<string, number> = {};
-        (itemsData as unknown as ItemConCategoria[]).forEach((item) => {
-          agrupado[item.categoria] = (agrupado[item.categoria] || 0) + Number(item.precio);
-        });
-        setPorCategoria(agrupado);
-      }
-
-      setLoading(false);
-    }
-
-    cargar();
-  }, []);
-
-  const totalMes = tickets.reduce((acc, t) => acc + Number(t.total || 0), 0);
-  const maxCategoria = Math.max(...Object.values(porCategoria), 1);
-
-  function fraseRex(): string {
-    if (totalMes === 0) return "Ni un ticket este mes. ¿Vivís del aire o me estáis ocultando algo? 🦖";
-    if (totalMes < 100) return `Solo ${totalMes.toFixed(0)}€ este mes. Ahorradores natos, me tenéis orgulloso.`;
-    if (totalMes < 300) return `${totalMes.toFixed(0)}€ gastados. Normalito, ni para presumir ni para preocuparse.`;
-    return `${totalMes.toFixed(0)}€ este mes... ¿estáis comprando para un búnker nuclear o qué pasa aquí?`;
-  }
-
-  async function handleExportarCSV() {
-    const supabase = createClient();
     const inicioMes = new Date();
     inicioMes.setDate(1);
     inicioMes.setHours(0, 0, 0, 0);
 
-    const { data: itemsData } = await supabase
-      .from("ticket_items")
-      .select("nombre_producto, categoria, precio, tickets!inner(creado_en, total)")
-      .gte("tickets.creado_en", inicioMes.toISOString())
-      .order("tickets.creado_en", { ascending: true });
+    createClient()
+      .from("tickets")
+      .select("id, total, creado_en, ticket_items(nombre_producto, categoria, precio)")
+      .gte("creado_en", inicioMes.toISOString())
+      .order("creado_en", { ascending: false })
+      .then(({ data, error }) => {
+        if (error) console.error("Error al cargar los gastos:", error);
+        setFallo(!!error);
+        setTickets((data as unknown as Ticket[] | null) ?? []);
+      });
+  }, []);
 
-    if (!itemsData || itemsData.length === 0) {
-      alert("No hay datos para exportar este mes.");
-      return;
+  const total = (tickets ?? []).reduce((acc, t) => acc + Number(t.total || 0), 0);
+  const contexto = total === 0 ? "gastos_cero" : total < 100 ? "gastos_bajo" : total < 300 ? "gastos_medio" : "gastos_alto";
+  const frases = useRex(tickets && !fallo ? [contexto] : []);
+
+  const hoy = new Date();
+  const mes = hoy.toLocaleDateString("es-ES", { month: "long" });
+  const ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+
+  const semanas = SEMANAS.map(([desde, hasta]) => ({
+    nombre: `${desde} al ${Math.min(hasta, ultimoDia)}`,
+    total: (tickets ?? [])
+      .filter((t) => {
+        const dia = new Date(t.creado_en).getDate();
+        return dia >= desde && dia <= hasta;
+      })
+      .reduce((acc, t) => acc + Number(t.total || 0), 0),
+  }));
+  const maxSemana = Math.max(...semanas.map((s) => s.total), 1);
+
+  const categorias = new Map<string, number>();
+  for (const t of tickets ?? []) {
+    for (const i of t.ticket_items) {
+      const nombre = pasilloDe(i.categoria).nombre;
+      categorias.set(nombre, (categorias.get(nombre) ?? 0) + Number(i.precio));
     }
-
-    const filas = (itemsData as unknown as TicketItemCompleto[]).map((item) => {
-      const fecha = item.tickets ? new Date(item.tickets.creado_en).toLocaleDateString("es-ES") : "";
-      return `"${fecha}","${item.nombre_producto}","${item.categoria}","${Number(item.precio).toFixed(2)}"`;
-    });
-
-    const cabecera = '"Fecha","Producto","Categoria","Precio (EUR)"';
-    const totalFila = `"","TOTAL","","${totalMes.toFixed(2)}"`;
-    const csv = [cabecera, ...filas, totalFila].join("\n");
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const mes = new Date().toLocaleString("es-ES", { month: "long", year: "numeric" });
-    link.href = url;
-    link.download = `gastos_${mes}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
   }
+  const culpables = [...categorias].sort((a, b) => b[1] - a[1]);
 
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-black text-white flex items-center justify-center">
-        <p className="text-zinc-500">Cargando gastos...</p>
-      </main>
-    );
+  function descargar() {
+    const celda = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const importe = (n: number) => Number(n).toFixed(2).replace(".", ",");
+    const filas = [...(tickets ?? [])].reverse().flatMap((t) => {
+      const fecha = new Date(t.creado_en).toLocaleDateString("es-ES");
+      if (t.ticket_items.length === 0) return [[fecha, "Ticket sin detalle", "", importe(t.total)]];
+      return t.ticket_items.map((i) => [fecha, i.nombre_producto, i.categoria, importe(i.precio)]);
+    });
+    // El BOM y el punto y coma hacen que el Excel en español lo abra bien
+    const csv = "\ufeff" + [["Fecha", "Producto", "Categoría", "Precio (EUR)"], ...filas, ["", "TOTAL", "", importe(total)]].map((f) => f.map(celda).join(";")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gastos_${mes}_${hoy.getFullYear()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
-    <main className="min-h-screen bg-black text-white pb-24 p-4">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <a href="/" className="text-zinc-400 hover:text-white text-xl" aria-label="Volver al inicio">←</a>
-          <h1 className="text-xl font-semibold">Gastos del mes</h1>
-        </div>
-        {tickets.length > 0 && (
-          <div className="relative group">
-            <button
-              onClick={handleExportarCSV}
-              className="text-sm text-zinc-400 hover:text-white border border-zinc-700 hover:border-zinc-500 px-3 py-1.5 rounded-lg transition-colors"
-            >
-              Exportar CSV
-            </button>
-            <div className="absolute bottom-10 right-0 bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-3 py-2 w-56 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
-              📊 Descarga todos los gastos del mes en formato Excel/CSV con fecha, producto, categoría y precio
-            </div>
+    <main className="pb-44">
+      <header className="overflow-hidden bg-rex text-white">
+        <div className="relative mx-auto h-[218px] max-w-2xl">
+          <Rex gesto={total >= 300 ? "duda" : "si"} key={contexto} className="absolute right-1 top-[64px] w-[138px]" />
+          <div className="px-5 pt-3.5">
+            <h1 className="font-rex text-[22px]/[30px] font-bold">Gastado en {mes}</h1>
+            <p className="font-rex text-[50px]/[54px] font-extrabold">{tickets ? euros(total) : "..."}</p>
           </div>
-        )}
-      </div>
-
-      <div className="relative group mb-6">
-        <a href="/tickets" className="block text-center bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-lg font-medium">
-          + Añadir ticket
-        </a>
-        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-3 py-2 w-60 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl text-center">
-          🧾 Sube un ticket del supermercado — añade los productos y su precio para llevar el control mensual
-        </div>
-      </div>
-
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 mb-4">
-        <p className="text-sm text-zinc-400 mb-1">Total este mes</p>
-        <p className="text-3xl font-bold">{totalMes.toFixed(2)} €</p>
-      </div>
-
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 mb-6">
-        <p className="text-sm italic text-zinc-300">🦖 {fraseRex()}</p>
-      </div>
-
-      {Object.keys(porCategoria).length > 0 && (
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <h2 className="text-sm font-medium text-zinc-400 uppercase tracking-wide">Por categoría</h2>
-            <div className="relative group">
-              <span className="text-xs text-zinc-600 cursor-help">(?)</span>
-              <div className="absolute bottom-6 left-0 bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-3 py-2 w-56 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
-                📊 Desglose de cuánto has gastado en cada sección del supermercado este mes
-              </div>
+          {frases[contexto] && (
+            <div className="absolute left-5 top-[112px] w-[calc(100%-178px)] max-w-sm">
+              <Bocadillo key={frases[contexto]}>{frases[contexto]}</Bocadillo>
             </div>
-          </div>
-          <div className="space-y-2">
-            {Object.entries(porCategoria)
-              .sort((a, b) => b[1] - a[1])
-              .map(([categoria, importe]) => (
-                <div key={categoria}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span>{categoria}</span>
-                    <span className="text-zinc-400">{importe.toFixed(2)} €</span>
-                  </div>
-                  <div className="w-full bg-zinc-800 rounded-full h-2">
-                    <div className="bg-emerald-500 h-2 rounded-full" style={{ width: `${(importe / maxCategoria) * 100}%` }} />
-                  </div>
-                </div>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-2xl px-5 pt-4">
+        {fallo && <p className="py-8 text-center">No he podido cargar los gastos. Recarga la página.</p>}
+
+        {total > 0 && (
+          <section>
+            <h2 className="font-rex text-[19px] font-bold">Por semana</h2>
+            <ul className="grid grid-cols-4 gap-3">
+              {semanas.map((s) => (
+                <li key={s.nombre} className="flex h-[140px] flex-col items-center justify-end gap-1">
+                  <span className="font-rex font-bold">{Math.round(s.total)} €</span>
+                  <div className={`w-full rounded-t-lg border-2 border-tinta ${s.total === maxSemana ? "bg-mostaza" : "bg-[#a9c794]"}`} style={{ height: Math.max((s.total / maxSemana) * 88, 6) }} />
+                  <span className="text-[13px] text-[#3c4634]">{s.nombre}</span>
+                </li>
               ))}
-          </div>
-        </div>
-      )}
-
-      <h2 className="text-sm font-medium text-zinc-400 uppercase tracking-wide mb-3">Tickets del mes</h2>
-      <div className="space-y-2">
-        {tickets.length === 0 && (
-          <p className="text-zinc-500 text-sm text-center mt-6">No hay tickets este mes todavía.</p>
+            </ul>
+          </section>
         )}
-        {tickets.map((ticket) => (
-          <div key={ticket.id} className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg p-3">
-            <span className="text-sm text-zinc-400">{new Date(ticket.creado_en).toLocaleDateString("es-ES")}</span>
-            <span className="font-medium">{Number(ticket.total).toFixed(2)} €</span>
-          </div>
-        ))}
+
+        {culpables.length > 0 && (
+          <section className="mt-6">
+            <h2 className="mb-2 font-rex text-[19px] font-bold">Los culpables</h2>
+            <ul className="flex flex-col gap-2.5">
+              {culpables.map(([nombre, importe]) => (
+                <li key={nombre} className="flex items-center gap-3">
+                  <DibujoPasillo pasillo={pasilloDe(nombre)} className="size-[50px] flex-none" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex justify-between font-semibold">
+                      <span>{nombre}</span>
+                      <span>{euros(importe)}</span>
+                    </div>
+                    <div className="h-3 overflow-hidden rounded-full bg-[#dde3d2]">
+                      <div className="h-full rounded-full bg-rex" style={{ width: `${(importe / culpables[0][1]) * 100}%` }} />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {tickets && tickets.length > 0 && (
+          <section className="mt-6">
+            <div className="mb-1 flex min-h-11 items-center justify-between">
+              <h2 className="font-rex text-[19px] font-bold">Tickets</h2>
+              <button onClick={descargar} className="h-11 font-semibold underline">Descargar para Excel</button>
+            </div>
+            <ul className="overflow-hidden rounded-[18px] bg-white">
+              {tickets.map((t) => (
+                <li key={t.id} className="flex h-[52px] items-center justify-between border-b border-linea px-4 last:border-0">
+                  <span>{new Date(t.creado_en).toLocaleDateString("es-ES", { weekday: "long", day: "numeric" })}</span>
+                  <span className="font-rex text-lg font-bold">{euros(Number(t.total))}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 px-5 pb-3">
+        <Link href="/tickets" className="mx-auto flex h-[58px] max-w-[calc(42rem-2.5rem)] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
+          Apuntar un ticket
+        </Link>
       </div>
     </main>
   );

@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { app, getMessaging, getToken, onMessage } from "@/lib/firebase";
 import { createClient } from "@/lib/supabase";
+import { FAMILY_ID } from "@/lib/familia";
 import { CLAVE_TOKEN_PUSH } from "@/lib/notificar";
-
-const FAMILY_ID = "a3e746d1-2cac-4f07-a988-de3678c1fe00";
 
 async function registrarDispositivo(): Promise<() => void> {
   const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
@@ -42,7 +41,7 @@ async function registrarDispositivo(): Promise<() => void> {
   return onMessage(messaging, (payload) => {
     registration.showNotification(payload.notification?.title ?? "🦖 Lista de la Compra", {
       body: payload.notification?.body,
-      icon: "/rex-yes.png",
+      icon: "/icono-192.png",
     });
   });
 }
@@ -96,16 +95,16 @@ export default function NotificacionesSetup() {
   if (estado === "oculto") return null;
 
   return (
-    <div className="bg-emerald-950 border-b border-emerald-900 px-4 py-3 flex items-center justify-between gap-3">
-      <p className="text-sm text-emerald-100">
+    <div className="flex items-center justify-between gap-3 bg-mostaza px-5 py-2.5">
+      <p className="font-semibold">
         {estado === "error"
-          ? "🦖 No he podido activar los avisos. ¿Probamos otra vez?"
-          : "🦖 ¿Te aviso cuando alguien añada algo a la cesta?"}
+          ? "No he podido activar los avisos. ¿Probamos otra vez?"
+          : "¿Te aviso cuando alguien añada algo a la cesta?"}
       </p>
       <button
         onClick={activar}
         disabled={estado === "activando"}
-        className="flex-shrink-0 text-sm font-medium bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-2 rounded-lg transition-colors"
+        className="h-11 flex-none rounded-full bg-tinta px-4 font-semibold text-white disabled:opacity-60"
       >
         {estado === "activando" ? "Activando..." : "Activar avisos"}
       </button>

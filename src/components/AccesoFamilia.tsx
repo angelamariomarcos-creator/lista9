@@ -39,19 +39,18 @@ export default function AccesoFamilia({ children }: { children: ReactNode }) {
   if (enLogin || estado === "dentro") return <>{children}</>;
 
   return (
-    <main className="min-h-screen bg-black text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
-      {estado === "comprobando" && <p className="text-zinc-400">Abriendo la lista...</p>}
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+      {estado === "comprobando" && <p className="text-gris">Despertando a Rex...</p>}
       {estado === "sin-permiso" && (
         <>
-          <p className="text-5xl">🦖</p>
           <p>Has entrado, pero esta cuenta aún no está en la familia.</p>
-          <p className="text-sm text-zinc-400">{email}</p>
+          <p className="text-gris">{email}</p>
         </>
       )}
       {estado === "error" && (
         <>
           <p>No he podido conectar con la lista.</p>
-          <button onClick={() => window.location.reload()} className="bg-emerald-600 px-4 py-2 rounded-lg">
+          <button onClick={() => window.location.reload()} className="h-12 rounded-2xl border-2 border-tinta bg-mostaza px-5 font-rex text-lg font-bold">
             Reintentar
           </button>
         </>

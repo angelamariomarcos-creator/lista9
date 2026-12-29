@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
                   body: `Se ha añadido ${producto} a la cesta`,
                 },
                 webpush: {
-                  notification: { icon: `${origen}/rex-yes.png` },
+                  notification: { icon: `${origen}/icono-192.png` },
                   fcm_options: { link: `${origen}/cesta` },
                 },
               },

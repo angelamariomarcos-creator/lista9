@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase";
  */
 export function escucharCesta(canal: string, recargar: () => void): () => void {
   const supabase = createClient();
+  recargar();
 
   const channel = supabase
     .channel(canal)

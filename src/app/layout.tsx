@@ -1,41 +1,33 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Baloo_2, Figtree } from "next/font/google";
 import "./globals.css";
-import BottomNav from "@/components/BottomNav";
 import AccesoFamilia from "@/components/AccesoFamilia";
+import NavInferior from "@/components/NavInferior";
 import NotificacionesSetup from "@/components/NotificacionesSetup";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin"] });
+const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Lista de la Compra 9.0",
-  description: "App familiar de lista de la compra con Senior Rex",
+  title: "La Lista 9.0",
+  description: "La lista de la compra de la familia, con Senior Rex al mando",
   manifest: "/manifest.json",
+  appleWebApp: { capable: true, title: "La Lista" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#3F7A2E",
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        <BottomNav />
+    <html lang="es" className={`${baloo.variable} ${figtree.variable} antialiased`}>
+      <body>
         <AccesoFamilia>
           <NotificacionesSetup />
           {children}
+          <NavInferior />
         </AccesoFamilia>
       </body>
     </html>

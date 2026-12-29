@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Bocadillo from "@/components/Bocadillo";
+import Rex from "@/components/Rex";
 import { createClient } from "@/lib/supabase";
 
 const AVISO_ENLACE =
@@ -51,33 +53,40 @@ export default function LoginForm({ enlaceFallido }: { enlaceFallido: boolean })
   }
 
   const campo =
-    "w-full rounded-lg bg-zinc-900 border border-zinc-800 px-4 py-3 text-base focus:outline-none focus:border-emerald-600";
+    "h-[52px] w-full rounded-xl border-2 border-linea bg-white px-4 text-base focus:border-tinta focus:outline-none";
 
   return (
-    <main className="min-h-screen bg-black text-white px-6 pt-12 pb-24">
-      <div className="max-w-sm mx-auto">
-        <p className="text-5xl text-center mb-3">🦖</p>
-        <h1 className="font-brand text-3xl font-bold text-center mb-8">La Lista 9.0</h1>
+    <main className="min-h-dvh pb-16">
+      <header className="overflow-hidden bg-rex">
+        <div className="relative mx-auto h-[236px] max-w-sm">
+          <Rex className="absolute right-0 top-[52px] w-[156px]" />
+          <h1 className="px-5 pt-4 font-rex text-[32px] font-extrabold text-white">La Lista 9.0</h1>
+          <div className="absolute left-5 top-[84px] w-[190px]">
+            <Bocadillo>Contraseña, que aquí no entra cualquiera.</Bocadillo>
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto max-w-sm px-5 pt-6">
 
         {enviado ? (
-          <p role="status" className="text-center text-zinc-300">
+          <p role="status" className="text-center text-lg">
             Te he enviado un enlace. Ábrelo en este mismo navegador.
           </p>
         ) : (
           <form onSubmit={entrar} className="space-y-4">
-            <label className="block text-sm text-zinc-400">
+            <label className="block font-semibold">
               Correo
-              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${campo} mt-1 text-white`} />
+              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${campo} mt-1`} />
             </label>
-            <label className="block text-sm text-zinc-400">
+            <label className="block font-semibold">
               Contraseña
-              <input type="password" required autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} className={`${campo} mt-1 text-white`} />
+              <input type="password" required autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} className={`${campo} mt-1`} />
             </label>
-            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-            <button type="submit" disabled={ocupado} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 py-3 rounded-lg font-medium">
+            {error && <p role="alert" className="font-semibold text-carro-oscuro">{error}</p>}
+            <button type="submit" disabled={ocupado} className="h-[58px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold disabled:opacity-60">
               {ocupado ? "Un momento..." : "Entrar"}
             </button>
-            <button type="button" onClick={pedirEnlace} disabled={ocupado} className="w-full text-sm text-zinc-400 hover:text-white py-2">
+            <button type="button" onClick={pedirEnlace} disabled={ocupado} className="h-12 w-full font-semibold underline">
               No tengo contraseña: enviadme un enlace
             </button>
           </form>

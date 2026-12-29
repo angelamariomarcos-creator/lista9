@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Volver from "@/components/Volver";
 import { createClient } from "@/lib/supabase";
 
 export default function CuentaPage() {
@@ -32,29 +33,39 @@ export default function CuentaPage() {
     setGuardada(true);
   }
 
+  async function salir() {
+    await createClient().auth.signOut();
+    window.location.assign("/login");
+  }
+
   const campo =
-    "w-full rounded-lg bg-zinc-900 border border-zinc-800 px-4 py-3 text-base text-white mt-1 focus:outline-none focus:border-emerald-600";
+    "mt-1 h-[52px] w-full rounded-xl border-2 border-linea bg-white px-4 text-base focus:border-tinta focus:outline-none";
 
   return (
-    <main className="min-h-screen bg-black text-white p-4 pb-24">
-      <div className="max-w-sm mx-auto">
-        <h1 className="text-xl font-semibold mb-2">Tu contraseña</h1>
-        <p className="text-sm text-zinc-400 mb-6">Con ella entras en cualquier móvil sin esperar ningún correo.</p>
+    <main className="px-5 pb-28 pt-3">
+      <div className="mx-auto max-w-sm">
+        <Volver />
+        <h1 className="font-rex text-[32px]/[38px] font-extrabold">Tu cuenta</h1>
+        <h2 className="mt-5 font-rex text-[19px] font-bold">Cambiar la contraseña</h2>
+        <p className="mb-4 text-gris">Con ella entras en cualquier móvil sin esperar ningún correo.</p>
         <form onSubmit={guardar} className="space-y-4">
-          <label className="block text-sm text-zinc-400">
+          <label className="block font-semibold">
             Nueva contraseña
             <input type="password" required autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} className={campo} />
           </label>
-          <label className="block text-sm text-zinc-400">
+          <label className="block font-semibold">
             Repítela
             <input type="password" required autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} className={campo} />
           </label>
-          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-          {guardada && <p role="status" className="text-sm text-emerald-400">🦖 Guardada. Ya puedes entrar con ella en el móvil.</p>}
-          <button type="submit" disabled={ocupado} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 py-3 rounded-lg font-medium">
+          {error && <p role="alert" className="font-semibold text-carro-oscuro">{error}</p>}
+          {guardada && <p role="status" className="font-semibold text-rex-oscuro">🦖 Guardada. Ya puedes entrar con ella en el móvil.</p>}
+          <button type="submit" disabled={ocupado} className="h-[58px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold disabled:opacity-60">
             {ocupado ? "Guardando..." : "Guardar contraseña"}
           </button>
         </form>
+        <button onClick={salir} className="mt-8 h-12 w-full font-semibold text-carro-oscuro underline">
+          Salir de la cuenta
+        </button>
       </div>
     </main>
   );

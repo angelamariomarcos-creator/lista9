@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import BarrasNivel from "@/components/BarrasNivel";
 import Bocadillo from "@/components/Bocadillo";
+import BotonVoz from "@/components/BotonVoz";
 import HojaNivel from "@/components/HojaNivel";
 import Rex from "@/components/Rex";
 import { useRex } from "@/lib/rex";
 import { useCesta } from "@/lib/use-cesta";
 import { NIVELES, useDespensa, type LineaDespensa } from "@/lib/use-despensa";
+import { decir } from "@/lib/voz";
 
 export default function DespensaPage() {
   const { lineas, cargando, ponerNivel } = useDespensa();
@@ -35,6 +37,7 @@ export default function DespensaPage() {
       else fallos += 1;
     }
     setAnadiendo(false);
+    if (fallos === 0) decir(ultima);
     setRespuesta(fallos > 0 ? "No he podido añadirlo todo. Prueba otra vez." : (ultima ?? ""));
   }
 
@@ -43,7 +46,10 @@ export default function DespensaPage() {
       <header className="overflow-hidden bg-rex">
         <div className="ancho relative h-[186px]">
           <Rex key={contexto} gesto={seAcaban.length > 0 ? "duda" : "si"} className="absolute right-1.5 top-2.5 w-[142px]" />
-          <h1 className="px-5 lg:px-0 pt-3.5 font-rex text-[32px]/[44px] font-extrabold text-white">Despensa</h1>
+          <div className="flex items-center gap-3 px-5 pt-3.5 lg:px-0">
+            <h1 className="font-rex text-[32px]/[44px] font-extrabold text-white">Despensa</h1>
+            <BotonVoz corto />
+          </div>
           {dice && (
             <div aria-live="polite" className="absolute left-5 top-[66px] w-[calc(100%-184px)] sm:left-auto sm:right-[178px] sm:w-max sm:max-w-md">
               <Bocadillo key={dice}>{dice}</Bocadillo>
@@ -66,13 +72,13 @@ export default function DespensaPage() {
               if (items.length === 0) return null;
               return (
                 <section key={n.clave}>
-                  <div className="flex min-h-11 items-center justify-between">
+                  <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex items-center gap-3">
                       <h2 className="font-rex text-xl font-bold">{n.nombre}</h2>
                       <BarrasNivel barras={n.barras} />
                     </div>
                     {n.clave === "casi_sin" && (
-                      <button onClick={anadirTodo} disabled={anadiendo || porAnadir.length === 0} className="h-11 rounded-full border-2 border-tinta bg-mostaza px-4 font-rex font-bold disabled:bg-white">
+                      <button onClick={anadirTodo} disabled={anadiendo || porAnadir.length === 0} className="h-11 flex-none whitespace-nowrap rounded-full border-2 border-tinta bg-mostaza px-4 font-rex font-bold disabled:bg-white">
                         {anadiendo ? "Añadiendo..." : porAnadir.length === 0 ? "En la cesta ✓" : "Todo a la cesta"}
                       </button>
                     )}

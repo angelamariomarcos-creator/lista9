@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Bocadillo from "@/components/Bocadillo";
+import BotonVoz from "@/components/BotonVoz";
 import DibujoPasillo from "@/components/DibujoPasillo";
 import ListaProductos from "@/components/ListaProductos";
 import Rex from "@/components/Rex";
@@ -13,6 +14,7 @@ import { calcularSugerencias, type Sugerencia } from "@/lib/sugerencias";
 import { createClient } from "@/lib/supabase";
 import { useFavoritos } from "@/lib/use-favoritos";
 import { useCesta, type Producto } from "@/lib/use-cesta";
+import { decir } from "@/lib/voz";
 
 export default function Inicio() {
   const favoritos = useFavoritos();
@@ -48,6 +50,7 @@ export default function Inicio() {
 
   async function anadirSugerencia(s: Pick<Producto, "id" | "nombre">) {
     const frase = await cesta.anadir(s);
+    decir(frase);
     setRespuesta(frase ?? `No he podido añadir ${s.nombre}. Prueba otra vez.`);
   }
 
@@ -60,7 +63,8 @@ export default function Inicio() {
           <Rex className="absolute right-0.5 top-[52px] w-[156px]" />
           <div className="flex items-center justify-between px-5 pt-4 lg:px-0">
             <h1 className="font-rex text-[28px]/[34px] font-extrabold text-white lg:sr-only">La Lista 9.0</h1>
-            <Link href="/cuenta" aria-label="Tu cuenta" className="ml-auto flex size-11 items-center justify-center rounded-full border-2 border-tinta bg-mostaza">
+            <BotonVoz className="ml-auto mr-2" />
+            <Link href="/cuenta" aria-label="Tu cuenta" className="flex size-11 items-center justify-center rounded-full border-2 border-tinta bg-mostaza">
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
                 <circle cx="12" cy="8" r="4" />
                 <path d="M4 21 q0 -7 8 -7 q8 0 8 7" />

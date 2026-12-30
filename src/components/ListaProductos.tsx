@@ -5,6 +5,7 @@ import FilaProducto from "@/components/FilaProducto";
 import HojaNivel from "@/components/HojaNivel";
 import type { Producto, useCesta } from "@/lib/use-cesta";
 import { useDespensa } from "@/lib/use-despensa";
+import { decir } from "@/lib/voz";
 
 type Favoritos = { ids: string[]; alternar: (id: string) => Promise<boolean> };
 type Props = { favoritos: Favoritos; productos: Producto[]; cesta: ReturnType<typeof useCesta>; onRex: (frase: string) => void };
@@ -18,6 +19,7 @@ export default function ListaProductos({ productos, cesta, favoritos, onRex }: P
     if (anadiendo) return;
     setAnadiendo(p.id);
     const frase = await cesta.anadir(p);
+    decir(frase);
     setAnadiendo(null);
     onRex(frase ?? `No he podido añadir ${p.nombre}. Prueba otra vez.`);
   }

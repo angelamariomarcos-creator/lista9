@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import BotonFavorito from "@/components/BotonFavorito";
 import Bocadillo from "@/components/Bocadillo";
+import BotonVoz from "@/components/BotonVoz";
 import Rex from "@/components/Rex";
 import Volver from "@/components/Volver";
 import { useRex } from "@/lib/rex";
 import { createClient } from "@/lib/supabase";
 import { useFavoritos } from "@/lib/use-favoritos";
 import { useCesta } from "@/lib/use-cesta";
+import { decir } from "@/lib/voz";
 
 type Fila = { id: string; nombre: string; emoji: string; veces: number; ultima: string };
 
@@ -47,6 +49,7 @@ export default function HistorialPage() {
   async function anadir(f: Fila) {
     setAnadiendo(f.id);
     const frase = await cesta.anadir(f);
+    decir(frase);
     setAnadiendo(null);
     setRespuesta(frase ?? `No he podido añadir ${f.nombre}. Prueba otra vez.`);
   }
@@ -62,7 +65,10 @@ export default function HistorialPage() {
       <header className="overflow-hidden bg-rex">
         <div className="ancho relative h-[196px] px-5 pt-2 text-white">
           <Rex className="absolute right-1 top-8 w-[142px]" />
-          <Volver claro />
+          <div className="flex items-center gap-2">
+            <Volver claro />
+            <BotonVoz />
+          </div>
           <h1 className="font-rex text-[28px]/[32px] font-extrabold">Lo de siempre</h1>
           {dice && (
             <div aria-live="polite" className="absolute left-5 top-[92px] w-[calc(100%-184px)] sm:left-auto sm:right-[178px] sm:w-max sm:max-w-md">

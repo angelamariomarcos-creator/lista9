@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Bocadillo from "@/components/Bocadillo";
+import BotonVoz from "@/components/BotonVoz";
 import Cantidad from "@/components/Cantidad";
 import CompraTerminada, { type ResumenCompra } from "@/components/CompraTerminada";
 import DibujoPasillo from "@/components/DibujoPasillo";
@@ -13,6 +14,7 @@ import { ordenPasillo, pasilloDe } from "@/lib/pasillos";
 import { pedirFrases, useRex } from "@/lib/rex";
 import { createClient } from "@/lib/supabase";
 import { useCesta, type LineaCesta } from "@/lib/use-cesta";
+import { decir } from "@/lib/voz";
 
 const WHATSAPP = `https://wa.me/?text=${encodeURIComponent("Senior Rex te manda la lista de la compra: https://lista9.vercel.app/cesta")}`;
 const COLORES = ["bg-[#dcebc9]", "bg-[#fadbd5]", "bg-[#d3e9f7]", "bg-[#f8e3b8]", "bg-[#e6dcf5]"];
@@ -63,6 +65,7 @@ export default function CestaPage() {
       return;
     }
     const { compra } = await pedirFrases(["compra"]);
+    decir(compra);
     window.scrollTo(0, 0);
     setResumen({ frase: compra, guardados, repuestos: enCasa?.length ?? 0, pendientes: lineas.length - hechos.length, total });
   }
@@ -73,13 +76,16 @@ export default function CestaPage() {
         <div className="ancho px-5 pb-4 pt-3">
           <div className="flex items-center justify-between">
             <h1 className="font-rex text-[32px]/[44px] font-extrabold">Cesta</h1>
-            {lineas.length > 0 && (
-              <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label="Enviar la lista por WhatsApp" className="flex size-11 items-center justify-center rounded-full bg-rex-oscuro">
-                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 15 V3 M7 8 L12 3 L17 8 M5 13 V21 H19 V13" />
-                </svg>
-              </a>
-            )}
+            <div className="flex items-center gap-2">
+              <BotonVoz />
+              {lineas.length > 0 && (
+                <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label="Enviar la lista por WhatsApp" className="flex size-11 items-center justify-center rounded-full bg-rex-oscuro">
+                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 15 V3 M7 8 L12 3 L17 8 M5 13 V21 H19 V13" />
+                  </svg>
+                </a>
+              )}
+            </div>
           </div>
           {lineas.length > 0 && (
             <>

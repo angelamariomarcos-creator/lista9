@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Bocadillo from "@/components/Bocadillo";
+import BotonVoz from "@/components/BotonVoz";
 import DibujoPasillo from "@/components/DibujoPasillo";
 import ListaProductos from "@/components/ListaProductos";
 import Rex from "@/components/Rex";
@@ -44,7 +45,10 @@ export default function PantallaPasillo({ slug }: { slug: string }) {
             <Volver />
             <h1 className="font-rex text-[38px]/[42px] font-extrabold">{pasillo.nombre}</h1>
           </div>
-          <DibujoPasillo pasillo={pasillo} className="size-[124px]" />
+          <div className="flex flex-col items-end">
+            <BotonVoz />
+            <DibujoPasillo pasillo={pasillo} className="size-[124px]" />
+          </div>
         </div>
       </header>
 

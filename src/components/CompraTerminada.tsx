@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import Bocadillo from "@/components/Bocadillo";
+import BotonVoz from "@/components/BotonVoz";
 import { euros } from "@/lib/familia";
 
 export type ResumenCompra = { frase?: string; guardados: number; repuestos: number; pendientes: number; total: number };
@@ -23,8 +24,9 @@ export default function CompraTerminada({ frase, guardados, repuestos, pendiente
   ];
 
   return (
-    <main className="min-h-dvh bg-mostaza px-5 pb-28 pt-6">
+    <main className="min-h-dvh bg-mostaza px-5 pb-28 pt-3">
       <div className="mx-auto max-w-md">
+        <BotonVoz className="mb-3 ml-auto" />
         <video
           ref={video}
           src="/rex/carro.mp4"
@@ -48,7 +50,7 @@ export default function CompraTerminada({ frase, guardados, repuestos, pendiente
             {filas.map(([nombre, valor]) => (
               <div key={nombre} className="flex items-baseline justify-between gap-3">
                 <dt>{nombre}</dt>
-                <dd className="font-rex text-[19px] font-bold">{valor}</dd>
+                <dd className="flex-none font-rex text-[19px] font-bold">{valor}</dd>
               </div>
             ))}
             <div className="mt-1.5 flex items-baseline justify-between border-t-2 border-dashed border-tinta pt-2 font-rex font-extrabold">

@@ -17,7 +17,7 @@ export default function BotonVoz({ className = "", corto = false }: { className?
         <path d="M4 9.5 V14.5 H8 L13 19 V5 L8 9.5 Z" fill="currentColor" />
         {activa ? <path d="M16.5 9 q2 3 0 6 M19.5 6.5 q4 5.5 0 11" /> : <path d="M17 9.5 L22 14.5 M22 9.5 L17 14.5" />}
       </svg>
-      <span aria-hidden="true" className={corto ? "max-sm:hidden" : ""}>{activa ? "Habla" : "Callado"}</span>
+      <span aria-hidden="true" className={corto ? "max-sm:hidden" : ""}>{activa ? "Habla" : "Dale voz"}</span>
     </button>
   );
 }

@@ -58,6 +58,25 @@ dialog.hoja::backdrop {
   }
 }
 
+/* La boca va encima de la cara, en el mismo sitio de los dos dibujos de Rex */
+.rex-boca {
+  position: absolute;
+  left: 27.86%;
+  top: 20.56%;
+  width: 39%;
+  height: 12.22%;
+  background-size: 300% 100%;
+}
+
+@keyframes rex-habla {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.8deg) translateY(-1.2%);
+  }
+}
+
 @keyframes bocadillo {
   from {
     transform: scale(0.85);
@@ -67,6 +86,10 @@ dialog.hoja::backdrop {
 @media (prefers-reduced-motion: no-preference) {
   .rex-asoma {
     animation: rex-asoma 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .rex-habla {
+    transform-origin: 50% 60%;
+    animation: rex-habla 0.42s ease-in-out infinite alternate;
   }
   .bocadillo {
     animation: bocadillo 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);

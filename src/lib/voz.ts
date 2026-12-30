@@ -9,6 +9,13 @@ let audio: HTMLAudioElement | null = null;
 let preparado = false;
 const oyentes = new Set<() => void>();
 
+// Cuánto abre la boca en cada momento de cada audio: una cifra de 0 a 3, quince por segundo
+const POR_SEGUNDO = 15;
+let gestos: Record<string, string> | null = null;
+let hablando = "";
+let reloj = 0;
+const bocas = new Set<(apertura: number) => void>();
+
 /** Cada frase tiene su audio en /public/voz, con nombre sacado del propio texto (FNV-1a, sin el punto final). */
 export function archivoDe(frase: string): string {
   let h = 0x811c9dc5;
@@ -27,8 +34,37 @@ function estaActiva(): boolean {
   return activa;
 }
 
+function cargarGestos() {
+  if (gestos) return;
+  gestos = {};
+  fetch("/voz/boca.json")
+    .then((r) => r.json())
+    .then((datos) => (gestos = datos))
+    .catch(() => (gestos = null)); // Hablará sin mover la boca; se reintenta con la frase siguiente
+}
+
+function moverBoca() {
+  cancelAnimationFrame(reloj);
+  const sonando = audio && !audio.paused && !audio.ended;
+  const apertura = sonando ? Number(gestos?.[hablando]?.[Math.floor(audio!.currentTime * POR_SEGUNDO)] ?? 0) : 0;
+  bocas.forEach((mover) => mover(apertura));
+  if (sonando) reloj = requestAnimationFrame(moverBoca);
+}
+
+/** Avisa de cuánto tiene que abrir la boca Rex (de 0 a 3) mientras habla. */
+export function seguirBoca(mover: (apertura: number) => void): () => void {
+  bocas.add(mover);
+  return () => {
+    bocas.delete(mover);
+  };
+}
+
 function sonar(archivo: string) {
-  audio ??= new Audio();
+  if (!audio) {
+    audio = new Audio();
+    for (const cambio of ["playing", "pause", "ended"]) audio.addEventListener(cambio, moverBoca);
+  }
+  hablando = archivo.slice(5, -4);
   audio.src = archivo;
   // Sin audio, sin cobertura o con el sonido bloqueado, Rex se calla y ya está
   audio.play().catch(() => {});
@@ -36,13 +72,16 @@ function sonar(archivo: string) {
 
 /** Rex dice la frase en voz alta, si en este móvil está activada la voz. */
 export function decir(frase: string | null | undefined) {
-  if (frase && estaActiva()) sonar(archivoDe(frase));
+  if (!frase || !estaActiva()) return;
+  cargarGestos();
+  sonar(archivoDe(frase));
 }
 
 /** El iPhone solo deja sonar lo que nace de un toque: el primero deja el altavoz listo para después. */
 function prepararAltavoz() {
   if (preparado || !estaActiva()) return;
   preparado = true;
+  cargarGestos();
   if (!audio) sonar(SILENCIO);
 }
 

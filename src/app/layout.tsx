@@ -21,10 +21,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/** Antes que nada: apunta si es un Android y, si algo falla al arrancar, qué ha sido. */
+const ARRANQUE = `(function(){var h=document.documentElement;if(/Android/.test(navigator.userAgent))h.dataset.android="";
+addEventListener("error",function(e){var t=e.target,m=t&&t.src?"no carga "+String(t.src).split("/").pop():e.message,p=document.getElementById("fallo");if(p&&m&&!p.textContent)p.textContent=m},true)})()`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" className={`${baloo.variable} ${figtree.variable} antialiased`}>
+    <html lang="es" suppressHydrationWarning className={`${baloo.variable} ${figtree.variable} antialiased`}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: ARRANQUE }} />
         <AccesoFamilia>
           <div className="marco">
             <NotificacionesSetup />

@@ -52,6 +52,22 @@ dialog.hoja::backdrop {
   background: rgb(28 36 21 / 0.55);
 }
 
+/* Aparece solo a los 17 segundos, cuando el código ya debería haber dicho algo */
+.arranque-lento {
+  visibility: hidden;
+  animation: arranque-lento 0s 17s forwards;
+}
+
+@keyframes arranque-lento {
+  to {
+    visibility: visible;
+  }
+}
+
+html:not([data-android]) .solo-android {
+  display: none;
+}
+
 @keyframes rex-asoma {
   from {
     transform: translateY(35%);

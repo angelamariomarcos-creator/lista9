@@ -2,32 +2,65 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import SalidaDeEmergencia from "@/components/SalidaDeEmergencia";
 import { createClient } from "@/lib/supabase";
 
 type Estado = "comprobando" | "dentro" | "sin-permiso" | "error";
+
+const INTENTOS = 3;
+const ESPERA = 5000;
+
+/** Con mala cobertura una petición puede quedarse esperando para siempre: pasado un rato, se da por perdida. */
+function conLimite<T>(tarea: PromiseLike<T>, que: string): Promise<T> {
+  let reloj = 0;
+  const limite = new Promise<never>((_, fallar) => {
+    reloj = window.setTimeout(() => fallar(new Error(`${que}: sin respuesta`)), ESPERA);
+  });
+  return Promise.race([Promise.resolve(tarea), limite]).finally(() => clearTimeout(reloj));
+}
+
+/** Devuelve si es de la familia y su correo, o null si no ha iniciado sesión. */
+async function quienEntra(): Promise<{ esFamilia: boolean; email: string } | null> {
+  const supabase = createClient();
+  const { data } = await conLimite(supabase.auth.getSession(), "sesión");
+  if (!data.session) return null;
+  const { data: esFamilia, error } = await conLimite(supabase.rpc("es_familia"), "familia");
+  if (error) throw new Error(`familia: ${error.message}`);
+  return { esFamilia: esFamilia === true, email: data.session.user.email ?? "" };
+}
 
 /** Solo enseña la app a la familia. Los datos los protege Supabase; esto evita ver una app vacía. */
 export default function AccesoFamilia({ children }: { children: ReactNode }) {
   const enLogin = usePathname() === "/login";
   const [estado, setEstado] = useState<Estado>("comprobando");
   const [email, setEmail] = useState("");
+  const [detalle, setDetalle] = useState("");
 
   useEffect(() => {
     if (enLogin) return;
     let activo = true;
 
     async function comprobar() {
-      const supabase = createClient();
-      const { data } = await supabase.auth.getSession();
-      if (!activo) return;
-      if (!data.session) {
-        window.location.replace("/login");
-        return;
+      for (let intento = 1; activo; intento++) {
+        try {
+          const persona = await quienEntra();
+          if (!activo) return;
+          if (!persona) {
+            window.location.replace("/login");
+            return;
+          }
+          setEmail(persona.email);
+          setEstado(persona.esFamilia ? "dentro" : "sin-permiso");
+          return;
+        } catch (e) {
+          console.error("No se ha podido comprobar quién entra:", e);
+          if (intento < INTENTOS) continue;
+          if (!activo) return;
+          setDetalle(e instanceof Error ? e.message : "");
+          setEstado("error");
+          return;
+        }
       }
-      setEmail(data.session.user.email ?? "");
-      const { data: esFamilia, error } = await supabase.rpc("es_familia");
-      if (!activo) return;
-      setEstado(error ? "error" : esFamilia === true ? "dentro" : "sin-permiso");
     }
 
     comprobar();
@@ -40,21 +73,22 @@ export default function AccesoFamilia({ children }: { children: ReactNode }) {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-      {estado === "comprobando" && <p className="text-gris">Despertando a Rex...</p>}
+      {estado === "comprobando" && (
+        <>
+          <p className="text-gris">Despertando a Rex...</p>
+          {/* Si la app no llega ni a arrancar, esto aparece solo, sin necesitar código */}
+          <div className="arranque-lento">
+            <SalidaDeEmergencia />
+          </div>
+        </>
+      )}
       {estado === "sin-permiso" && (
         <>
           <p>Has entrado, pero esta cuenta aún no está en la familia.</p>
           <p className="text-gris">{email}</p>
         </>
       )}
-      {estado === "error" && (
-        <>
-          <p>No he podido conectar con la lista.</p>
-          <button onClick={() => window.location.reload()} className="h-12 rounded-2xl border-2 border-tinta bg-mostaza px-5 font-rex text-lg font-bold">
-            Reintentar
-          </button>
-        </>
-      )}
+      {estado === "error" && <SalidaDeEmergencia detalle={detalle} />}
     </main>
   );
 }

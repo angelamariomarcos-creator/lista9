@@ -16,7 +16,16 @@ import { createClient } from "@/lib/supabase";
 import { useCesta, type LineaCesta } from "@/lib/use-cesta";
 import { decir } from "@/lib/voz";
 
-const WHATSAPP = `https://wa.me/?text=${encodeURIComponent("Senior Rex te manda la lista de la compra: https://lista9.vercel.app/cesta")}`;
+/** La lista escrita, por pasillos, para mandarla por WhatsApp. Lo que ya está en el carro no va. */
+function enlaceWhatsApp(grupos: ReturnType<typeof agrupar>): string {
+  const pasillos = grupos.flatMap(({ pasillo, items }) => {
+    const faltan = items.filter((l) => !l.comprado);
+    if (faltan.length === 0) return [];
+    return `*${pasillo.nombre}*\n${faltan.map((l) => `• ${l.products?.nombre}${l.cantidad > 1 ? ` (${l.cantidad})` : ""}`).join("\n")}`;
+  });
+  return `https://wa.me/?text=${encodeURIComponent(["🦖 Senior Rex te manda la compra:", ...pasillos, "https://lista9.vercel.app/cesta"].join("\n\n"))}`;
+}
+
 const COLORES = ["bg-[#dcebc9]", "bg-[#fadbd5]", "bg-[#d3e9f7]", "bg-[#f8e3b8]", "bg-[#e6dcf5]"];
 
 export default function CestaPage() {
@@ -78,7 +87,7 @@ export default function CestaPage() {
             <div className="flex items-center gap-2">
               <BotonVoz />
               {lineas.length > 0 && (
-                <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label="Enviar la lista por WhatsApp" className="flex size-11 items-center justify-center rounded-full bg-rex-oscuro">
+                <a href={enlaceWhatsApp(grupos)} target="_blank" rel="noopener noreferrer" aria-label="Enviar la lista por WhatsApp" className="flex size-11 items-center justify-center rounded-full bg-rex-oscuro">
                   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 15 V3 M7 8 L12 3 L17 8 M5 13 V21 H19 V13" />
                   </svg>

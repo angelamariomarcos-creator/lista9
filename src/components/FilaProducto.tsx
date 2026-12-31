@@ -26,7 +26,7 @@ export default function FilaProducto({ producto, linea, nivel, favorito, ocupado
       <div className="min-w-0 flex-1">
         <p className="text-[17px]/[21px] font-semibold">{producto.nombre}</p>
         <button onClick={onNivel} aria-label={`${producto.nombre} en casa: ${enCasa ? enCasa.nombre.toLowerCase() : "sin apuntar"}. Cambiar`} className="-mb-1 flex min-h-7 items-center gap-1.5 text-left text-sm text-gris">
-          <span className="flex-none">{euros(Number(producto.precio))}</span>
+          <span className="flex-none">{Number(producto.precio) > 0 ? euros(Number(producto.precio)) : "Sin precio"}</span>
           <span className={`whitespace-nowrap underline underline-offset-2 ${nivel === "casi_sin" ? "font-semibold text-carro-oscuro" : ""}`}>
             {enCasa ? enCasa.nombre : "¿Queda en casa?"}
           </span>

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Bocadillo from "@/components/Bocadillo";
 import BotonVoz from "@/components/BotonVoz";
 import DibujoPasillo from "@/components/DibujoPasillo";
+import HojaNuevo from "@/components/HojaNuevo";
 import ListaProductos from "@/components/ListaProductos";
 import Rex from "@/components/Rex";
 import { euros } from "@/lib/familia";
@@ -24,6 +25,7 @@ export default function Inicio() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [sugerencias, setSugerencias] = useState<Sugerencia[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [creando, setCreando] = useState(false);
 
   useEffect(() => {
     createClient()
@@ -52,6 +54,13 @@ export default function Inicio() {
     const frase = await cesta.anadir(s);
     decir(frase);
     setRespuesta(frase ?? `No he podido añadir ${s.nombre}. Prueba otra vez.`);
+  }
+
+  async function estrenar(p: Producto) {
+    setCreando(false);
+    setProductos((prev) => (prev.some((x) => x.id === p.id) ? prev : [...prev, p]));
+    setBusqueda(p.nombre);
+    await anadirSugerencia(p);
   }
 
   const dice = respuesta || frases.inicio;
@@ -100,7 +109,15 @@ export default function Inicio() {
             {encontrados.length > 0 ? (
               <ListaProductos productos={encontrados} cesta={cesta} favoritos={favoritos} onRex={setRespuesta} />
             ) : (
-              productos.length > 0 && <p className="py-8 text-center text-gris">No hay nada que se llame “{busqueda}”. Prueba con otra palabra.</p>
+              productos.length > 0 && <p className="pb-4 pt-6 text-center text-gris">No tenemos nada que se llame “{busqueda.trim()}”.</p>
+            )}
+            {productos.length > 0 && texto.length > 1 && !encontrados.some((p) => sinTildes(p.nombre) === texto) && (
+              <button
+                onClick={() => setCreando(true)}
+                className={`mx-auto mt-3 block min-h-[52px] w-full max-w-md rounded-[18px] border-2 border-tinta px-4 py-2 font-rex text-lg font-bold [overflow-wrap:anywhere] ${encontrados.length > 0 ? "bg-white" : "bg-mostaza"}`}
+              >
+                Añadir “{busqueda.trim()}”
+              </button>
             )}
           </section>
         ) : (
@@ -169,6 +186,8 @@ export default function Inicio() {
           </>
         )}
       </div>
+
+      {creando && <HojaNuevo nombre={busqueda.trim()} onCreado={estrenar} onCerrar={() => setCreando(false)} />}
 
       <div className="pie-fijo z-20 px-5 pb-3 xl:hidden">
         <Link href="/cesta" className="mx-auto flex h-[58px] max-w-[39.5rem] items-center justify-between rounded-[18px] border-2 border-tinta bg-mostaza px-4 font-rex">

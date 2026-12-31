@@ -8,7 +8,8 @@ const rematar = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`);
  * así que no se repite y los dos móviles ven lo mismo.
  */
 export async function pedirFrases(contextos: string[]): Promise<Record<string, string>> {
-  const { data, error } = await createClient().rpc("rex_dice", { p_contextos: contextos });
+  if (!navigator.onLine) return {};
+  const { data, error } = await createClient().rpc("rex_dice", { p_contextos: contextos }).abortSignal(AbortSignal.timeout(6000));
   if (error) {
     console.error("Rex no contesta:", error);
     return {};

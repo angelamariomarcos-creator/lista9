@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase";
+import { useEffect, useSyncExternalStore } from "react";
 import { escucharCesta } from "@/lib/cesta-en-vivo";
-import { anadirProducto } from "@/lib/anadir";
+import { enviar, escucharLocal, hacer, recargar, verCesta, verCestaServidor, type Resultado } from "@/lib/cesta-local";
 
 export type Producto = { id: string; nombre: string; categoria: string; emoji: string; precio: number };
 
@@ -14,79 +13,70 @@ export type LineaCesta = {
   products: Omit<Producto, "id"> | null;
 };
 
-/** La cesta de la familia, siempre al día, con todo lo que se puede hacer en ella. */
+/** Lo que dice Rex cuando no puede preguntar a la base de datos. */
+const SIN_COBERTURA = [
+  "Sin cobertura. Lo apunto en la garra y luego lo paso a limpio.",
+  "Aquí no llega la señal. En el Jurásico tampoco y mira qué bien.",
+  "Apuntado. Se guardará cuando el súper nos devuelva internet.",
+  "Sin internet y sin excusas. Anotado queda.",
+  "Ni una rayita de cobertura. Tranquilos, mi memoria es fósil pero buena.",
+  "Lo guardo yo. Hace millones de años que no pierdo una lista.",
+];
+let turno = -1;
+function fraseSinCobertura(): string {
+  if (turno < 0) turno = Math.floor(Math.random() * SIN_COBERTURA.length);
+  turno = (turno + 1) % SIN_COBERTURA.length;
+  return SIN_COBERTURA[turno];
+}
+
+const bien = (r: Resultado) => r.estado !== "rechazado";
+
+/** La cesta de la familia, siempre al día, con todo lo que se puede hacer en ella. También sin cobertura. */
 export function useCesta(canal: string) {
-  const [lineas, setLineas] = useState<LineaCesta[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [fallo, setFallo] = useState(false);
+  const { base, lineas, sinRed } = useSyncExternalStore(escucharLocal, verCesta, verCestaServidor);
 
-  const cargar = useCallback(async () => {
-    const { data, error } = await createClient()
-      .from("cesta")
-      .select("id, product_id, comprado, cantidad, anadido_por, products(nombre, emoji, categoria, precio)")
-      .order("creado_en", { ascending: false });
-    if (error) console.error("Error al cargar la cesta:", error);
-    else setLineas(data as unknown as LineaCesta[]);
-    setFallo(!!error);
-    setCargando(false);
-  }, []);
+  useEffect(
+    () =>
+      escucharCesta(canal, () => {
+        enviar();
+        recargar();
+      }),
+    [canal]
+  );
 
-  useEffect(() => escucharCesta(canal, cargar), [canal, cargar]);
-
-  async function anadir(p: Pick<Producto, "id" | "nombre">): Promise<string | null> {
-    const frase = await anadirProducto(p.id, p.nombre);
-    await cargar();
-    return frase;
+  /** Devuelve lo que contesta Rex, o null si no se ha podido. */
+  async function anadir(p: Pick<Producto, "id" | "nombre"> & Partial<Producto>): Promise<string | null> {
+    const { id, nombre, categoria = "", emoji = "🛒", precio = 0 } = p;
+    const r = await hacer({ tipo: "anadir", product_id: id, producto: { nombre, categoria, emoji, precio } });
+    if (r.estado === "rechazado") return null;
+    if (r.estado === "apuntado" || typeof r.dato !== "string") return fraseSinCobertura();
+    return /[.!?…]$/.test(r.dato) ? r.dato : `${r.dato}.`;
   }
 
-  async function quitar(id: string): Promise<boolean> {
-    const { error } = await createClient().from("cesta").delete().eq("id", id);
-    if (error) return falla("quitar", error);
-    setLineas((prev) => prev.filter((l) => l.id !== id));
-    return true;
-  }
+  const ref = (id: string) => ({ id, product_id: lineas.find((l) => l.id === id)?.product_id ?? "" });
+
+  const quitar = async (id: string) => bien(await hacer({ tipo: "quitar", lineas: [ref(id)] }));
 
   async function cambiarCantidad(id: string, cantidad: number): Promise<boolean> {
     if (cantidad < 1) return quitar(id);
     if (cantidad > 99) return false;
-    const antes = lineas;
-    setLineas((prev) => prev.map((l) => (l.id === id ? { ...l, cantidad } : l)));
-    const { error } = await createClient().from("cesta").update({ cantidad }).eq("id", id);
-    if (!error) return true;
-    setLineas(antes);
-    return falla("cambiar la cantidad", error);
+    return bien(await hacer({ tipo: "cantidad", linea: ref(id), cantidad }));
   }
 
-  async function marcar(id: string, comprado: boolean): Promise<boolean> {
-    setLineas((prev) => prev.map((l) => (l.id === id ? { ...l, comprado } : l)));
-    const { error } = await createClient().rpc("marcar_cesta", { p_id: id, p_comprado: comprado });
-    if (!error) return true;
-    setLineas((prev) => prev.map((l) => (l.id === id ? { ...l, comprado: !comprado } : l)));
-    return falla("marcar", error);
-  }
+  const marcar = async (id: string, comprado: boolean) => bien(await hacer({ tipo: "marcar", linea: ref(id), comprado }));
 
-  async function vaciar(): Promise<boolean> {
-    const { error } = await createClient().from("cesta").delete().in("id", lineas.map((l) => l.id));
-    if (error) return falla("vaciar", error);
-    setLineas([]);
-    return true;
-  }
+  const vaciar = async () => bien(await hacer({ tipo: "quitar", lineas: lineas.map((l) => ref(l.id)) }));
 
+  /** Cuántos productos se han guardado, o null si no se ha podido. */
   async function terminar(): Promise<number | null> {
-    const { data, error } = await createClient().rpc("terminar_compra");
-    if (error) {
-      falla("terminar la compra", error);
-      return null;
-    }
-    setLineas((prev) => prev.filter((l) => !l.comprado));
-    return data as number;
+    const comprados = new Set(lineas.filter((l) => l.comprado).map((l) => l.product_id)).size;
+    const r = await hacer({ tipo: "terminar" });
+    if (r.estado === "rechazado") return null;
+    return typeof r.dato === "number" ? r.dato : comprados;
   }
 
   const total = lineas.reduce((acc, l) => acc + Number(l.products?.precio ?? 0) * l.cantidad, 0);
-  return { lineas, cargando, fallo, total, cargar, anadir, quitar, cambiarCantidad, marcar, vaciar, terminar };
-}
-
-function falla(accion: string, error: unknown): false {
-  console.error(`Error al ${accion}:`, error);
-  return false;
+  const cargando = base === null && lineas.length === 0 && !sinRed;
+  const fallo = base === null && sinRed;
+  return { lineas, cargando, fallo, total, cargar: recargar, anadir, quitar, cambiarCantidad, marcar, vaciar, terminar };
 }

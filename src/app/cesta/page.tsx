@@ -12,7 +12,7 @@ import Rex from "@/components/Rex";
 import { euros } from "@/lib/familia";
 import { ordenPasillo, pasilloDe } from "@/lib/pasillos";
 import { pedirFrases, useRex } from "@/lib/rex";
-import { createClient } from "@/lib/supabase";
+import { leerMiembros } from "@/lib/lecturas";
 import { useCesta, type LineaCesta } from "@/lib/use-cesta";
 import { decir } from "@/lib/voz";
 
@@ -38,10 +38,7 @@ export default function CestaPage() {
   const [resumen, setResumen] = useState<ResumenCompra | null>(null);
 
   useEffect(() => {
-    createClient()
-      .from("family_members")
-      .select("user_id, nombre")
-      .order("created_at")
+    leerMiembros()
       .then(({ data }) => {
         if (data) setMiembros(data.filter((m) => m.user_id && m.nombre).map((m) => ({ id: m.user_id, nombre: m.nombre })));
       });
@@ -59,7 +56,7 @@ export default function CestaPage() {
 
   async function probar(accion: Promise<boolean>) {
     setAviso("");
-    if (!(await accion)) setAviso("No se ha guardado. Revisa la conexión y prueba otra vez.");
+    if (!(await accion)) setAviso("No se ha guardado. Prueba otra vez.");
   }
 
   async function terminar() {
@@ -72,7 +69,7 @@ export default function CestaPage() {
       setAviso("No he podido guardar la compra. No se ha perdido nada, prueba otra vez.");
       return;
     }
-    const { compra } = await pedirFrases(["compra"]);
+    const { compra = "Sin cobertura, pero la compra está hecha. En cuanto haya señal lo dejo todo guardado." } = await pedirFrases(["compra"]);
     decir(compra);
     window.scrollTo(0, 0);
     setResumen({ frase: compra, guardados, pendientes: lineas.length - hechos.length, total });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { leerFavoritos } from "@/lib/lecturas";
 import { createClient } from "@/lib/supabase";
 
 /** Los favoritos de la familia, por id de producto y del más reciente al más antiguo. */
@@ -6,10 +7,7 @@ export function useFavoritos() {
   const [ids, setIds] = useState<string[]>([]);
 
   useEffect(() => {
-    createClient()
-      .from("favoritos")
-      .select("product_id")
-      .order("creado_en", { ascending: false })
+    leerFavoritos()
       .then(({ data, error }) => {
         if (error) console.error("Error al cargar los favoritos:", error);
         else setIds(data.map((f) => f.product_id as string));

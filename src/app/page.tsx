@@ -12,7 +12,7 @@ import { euros } from "@/lib/familia";
 import { PASILLOS, sinTildes } from "@/lib/pasillos";
 import { useRex } from "@/lib/rex";
 import { calcularSugerencias, type Sugerencia } from "@/lib/sugerencias";
-import { createClient } from "@/lib/supabase";
+import { leerCatalogo } from "@/lib/lecturas";
 import { useFavoritos } from "@/lib/use-favoritos";
 import { useCesta, type Producto } from "@/lib/use-cesta";
 import { decir } from "@/lib/voz";
@@ -28,10 +28,7 @@ export default function Inicio() {
   const [creando, setCreando] = useState(false);
 
   useEffect(() => {
-    createClient()
-      .from("products")
-      .select("id, nombre, categoria, emoji, precio")
-      .order("nombre")
+    leerCatalogo()
       .then(({ data, error }) => {
         if (error) console.error("Error al cargar los productos:", error);
         else setProductos(data as Producto[]);
@@ -51,7 +48,7 @@ export default function Inicio() {
   const misFavoritos = favoritos.ids.flatMap((id) => productos.find((p) => p.id === id) ?? []);
 
   async function anadirSugerencia(s: Pick<Producto, "id" | "nombre">) {
-    const frase = await cesta.anadir(s);
+    const frase = await cesta.anadir(productos.find((p) => p.id === s.id) ?? s);
     decir(frase);
     setRespuesta(frase ?? `No he podido añadir ${s.nombre}. Prueba otra vez.`);
   }

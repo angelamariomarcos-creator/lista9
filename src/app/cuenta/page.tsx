@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import Volver from "@/components/Volver";
+import { olvidarFamilia } from "@/components/AccesoFamilia";
+import { olvidarCesta } from "@/lib/cesta-local";
 import { createClient } from "@/lib/supabase";
 
 export default function CuentaPage() {
@@ -36,6 +38,9 @@ export default function CuentaPage() {
 
   async function salir() {
     await createClient().auth.signOut();
+    olvidarCesta();
+    olvidarFamilia();
+    if ("caches" in window) await caches.delete("lista9-datos");
     window.location.assign("/login");
   }
 

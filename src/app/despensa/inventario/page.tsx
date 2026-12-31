@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import DibujoPasillo from "@/components/DibujoPasillo";
 import { PASILLOS, pasilloDe } from "@/lib/pasillos";
-import { createClient } from "@/lib/supabase";
+import { leerCatalogo } from "@/lib/lecturas";
 import type { Producto } from "@/lib/use-cesta";
 import { NIVELES, useDespensa } from "@/lib/use-despensa";
 
@@ -22,10 +22,7 @@ export default function InventarioPage() {
   const [saliendo, setSaliendo] = useState(false);
 
   useEffect(() => {
-    createClient()
-      .from("products")
-      .select("id, nombre, categoria, emoji, precio")
-      .order("nombre")
+    leerCatalogo()
       .then(({ data, error }) => {
         if (error) {
           console.error("Error al cargar los productos:", error);

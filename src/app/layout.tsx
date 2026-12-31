@@ -5,6 +5,7 @@ import AccesoFamilia from "@/components/AccesoFamilia";
 import NavInferior from "@/components/NavInferior";
 import PanelCesta from "@/components/PanelCesta";
 import NotificacionesSetup from "@/components/NotificacionesSetup";
+import SinCobertura from "@/components/SinCobertura";
 
 const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin"] });
 const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: ARRANQUE }} />
         <AccesoFamilia>
           <div className="marco">
+            <SinCobertura />
             <NotificacionesSetup />
             {children}
           </div>

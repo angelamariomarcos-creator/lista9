@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { leerDespensa } from "@/lib/lecturas";
 import { createClient } from "@/lib/supabase";
 import { FAMILY_ID } from "@/lib/familia";
 
@@ -63,11 +64,7 @@ export function useDespensa() {
 }
 
 async function leer(): Promise<LineaDespensa[] | null> {
-  const { data, error } = await createClient()
-    .from("despensa")
-    .select("id, product_id, estado, products(nombre, emoji)")
-    .eq("family_id", FAMILY_ID)
-    .order("creado_en", { ascending: false });
+  const { data, error } = await leerDespensa(FAMILY_ID);
   if (error) {
     console.error("Error al cargar la despensa:", error);
     return null;

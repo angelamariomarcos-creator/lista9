@@ -6,11 +6,11 @@ import Bocadillo from "@/components/Bocadillo";
 import BotonVoz from "@/components/BotonVoz";
 import { euros } from "@/lib/familia";
 
-export type ResumenCompra = { frase?: string; guardados: number; repuestos: number; pendientes: number; total: number };
+export type ResumenCompra = { frase?: string; guardados: number; pendientes: number; total: number };
 
 const DIENTES = "M0 0 " + Array.from({ length: 26 }, (_, i) => `L${i * 14} ${i % 2 ? 14 : 0}`).join(" ") + " L350 0 Z";
 
-export default function CompraTerminada({ frase, guardados, repuestos, pendientes, total }: ResumenCompra) {
+export default function CompraTerminada({ frase, guardados, pendientes, total }: ResumenCompra) {
   const video = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -18,8 +18,7 @@ export default function CompraTerminada({ frase, guardados, repuestos, pendiente
   }, []);
 
   const filas = [
-    ["Guardado en el historial", guardados === 1 ? "1 producto" : `${guardados} productos`],
-    ["Repuesto en la despensa", repuestos],
+    ["Guardado en la despensa", guardados === 1 ? "1 producto" : `${guardados} productos`],
     ["Se queda para otro día", pendientes],
   ];
 

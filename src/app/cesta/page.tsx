@@ -57,7 +57,6 @@ export default function CestaPage() {
     setTerminando(true);
     setAviso("");
     const total = hechos.reduce((acc, l) => acc + Number(l.products?.precio ?? 0) * l.cantidad, 0);
-    const { data: enCasa } = await createClient().from("despensa").select("product_id").in("product_id", hechos.map((l) => l.product_id));
     const guardados = await cesta.terminar();
     if (guardados === null) {
       setTerminando(false);
@@ -67,7 +66,7 @@ export default function CestaPage() {
     const { compra } = await pedirFrases(["compra"]);
     decir(compra);
     window.scrollTo(0, 0);
-    setResumen({ frase: compra, guardados, repuestos: enCasa?.length ?? 0, pendientes: lineas.length - hechos.length, total });
+    setResumen({ frase: compra, guardados, pendientes: lineas.length - hechos.length, total });
   }
 
   return (

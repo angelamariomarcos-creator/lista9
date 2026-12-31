@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import BarrasNivel from "@/components/BarrasNivel";
 import Bocadillo from "@/components/Bocadillo";
 import BotonVoz from "@/components/BotonVoz";
 import HojaNivel from "@/components/HojaNivel";
 import Rex from "@/components/Rex";
+import { notificarSeAcaba } from "@/lib/notificar";
 import { useRex } from "@/lib/rex";
 import { useCesta } from "@/lib/use-cesta";
-import { NIVELES, useDespensa, type LineaDespensa } from "@/lib/use-despensa";
+import { NIVELES, leerDudas, useDespensa, type Duda, type LineaDespensa, type Nivel } from "@/lib/use-despensa";
 import { decir } from "@/lib/voz";
 
 export default function DespensaPage() {
@@ -18,14 +19,28 @@ export default function DespensaPage() {
   const [abierta, setAbierta] = useState<LineaDespensa | null>(null);
   const [anadiendo, setAnadiendo] = useState(false);
   const [respuesta, setRespuesta] = useState("");
+  const [dudas, setDudas] = useState<Duda[]>([]);
+
+  useEffect(() => {
+    leerDudas().then(setDudas);
+  }, []);
 
   const seAcaban = lineas.filter((l) => l.estado === "casi_sin");
   const contexto = seAcaban.length > 0 ? "despensa_falta" : "despensa_bien";
   const frases = useRex(cargando || lineas.length === 0 ? [] : [contexto]);
-  const dice = respuesta || (lineas.length === 0 && !cargando ? "Aquí no hay nada apuntado. Entra en un pasillo y dime qué queda en casa." : frases[contexto]);
+  const dice = respuesta || (lineas.length === 0 && !cargando ? "Balda vacía. Haced inventario y hablamos." : frases[contexto]);
 
   const enCesta = (l: LineaDespensa) => cesta.lineas.some((c) => c.product_id === l.product_id && !c.comprado);
   const porAnadir = seAcaban.filter((l) => !enCesta(l));
+
+  async function cambiar(id: string, nombre: string, nivel: Nivel | null) {
+    const antes = lineas.find((l) => l.product_id === id)?.estado;
+    setAbierta(null);
+    setDudas((prev) => prev.filter((d) => d.product_id !== id));
+    const bien = await ponerNivel(id, nivel);
+    if (!bien) setRespuesta("No se ha guardado. Prueba otra vez.");
+    else if (nivel === "casi_sin" && antes !== nivel) notificarSeAcaba(id, nombre);
+  }
 
   async function anadirTodo() {
     setAnadiendo(true);
@@ -61,9 +76,36 @@ export default function DespensaPage() {
       <div className="ancho px-5 pt-5">
         {cargando && <p className="py-10 text-center text-gris">Abriendo el armario...</p>}
         {!cargando && lineas.length === 0 && (
-          <Link href="/" className="flex h-[58px] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
-            Ir a los pasillos
+          <Link href="/despensa/inventario" className="flex h-[58px] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
+            Hacer inventario
           </Link>
+        )}
+        {dudas.length > 0 && (
+          <section className="mb-8">
+            <h2 className="font-rex text-xl font-bold">Rex sospecha</h2>
+            <p className="mb-2 text-gris">Por lo que soléis comprar, esto ya tocaría.</p>
+            <ul className="grid gap-2 lg:grid-cols-2">
+              {dudas.slice(0, 6).map((d) => (
+                <li key={d.product_id} className="flex min-h-[70px] items-center gap-2 rounded-[18px] bg-white py-2 pl-3 pr-2.5">
+                  <span aria-hidden="true" className="text-3xl">{d.emoji}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[17px]/[21px] font-semibold">{d.nombre}</p>
+                    <p className="text-sm text-gris">Hace {d.dias} días</p>
+                  </div>
+                  <button
+                    onClick={() => cambiar(d.product_id, d.nombre, lineas.find((l) => l.product_id === d.product_id)?.estado ?? "suficiente")}
+                    aria-label={`Queda ${d.nombre}`}
+                    className="h-11 flex-none rounded-full border-2 border-tinta bg-white px-3 font-rex font-bold"
+                  >
+                    Queda
+                  </button>
+                  <button onClick={() => cambiar(d.product_id, d.nombre, "casi_sin")} aria-label={`Se acaba ${d.nombre}`} className="h-11 flex-none rounded-full border-2 border-tinta bg-mostaza px-3 font-rex font-bold">
+                    Se acaba
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:items-start">
           {lineas.length > 0 &&
@@ -98,6 +140,11 @@ export default function DespensaPage() {
               );
             })}
         </div>
+        {lineas.length > 0 && (
+          <Link href="/despensa/inventario" className="mt-8 flex h-[52px] items-center justify-center rounded-[18px] border-2 border-tinta bg-white font-rex text-lg font-bold">
+            Repasar el inventario
+          </Link>
+        )}
       </div>
 
       {abierta && (
@@ -105,11 +152,7 @@ export default function DespensaPage() {
           nombre={abierta.products?.nombre ?? "Producto"}
           actual={abierta.estado}
           onCerrar={() => setAbierta(null)}
-          onElegir={async (n) => {
-            const bien = await ponerNivel(abierta.product_id, n);
-            setAbierta(null);
-            if (!bien) setRespuesta("No se ha guardado. Prueba otra vez.");
-          }}
+          onElegir={(n) => cambiar(abierta.product_id, abierta.products?.nombre ?? "Producto", n)}
         />
       )}
     </main>

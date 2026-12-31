@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
 import { FAMILY_ID } from "@/lib/familia";
 
@@ -20,6 +20,7 @@ export type LineaDespensa = {
 export function useDespensa() {
   const [lineas, setLineas] = useState<LineaDespensa[]>([]);
   const [cargando, setCargando] = useState(true);
+  const cola = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     let activo = true;
@@ -33,27 +34,32 @@ export function useDespensa() {
     };
   }, []);
 
-  /** Cambia el nivel de un producto; con null, lo saca de la despensa. */
-  async function ponerNivel(productId: string, nivel: Nivel | null): Promise<boolean> {
-    const supabase = createClient();
-    const linea = lineas.find((l) => l.product_id === productId);
-    const { error } = linea
-      ? nivel
-        ? await supabase.from("despensa").update({ estado: nivel }).eq("id", linea.id)
-        : await supabase.from("despensa").delete().eq("id", linea.id)
-      : nivel
-        ? await supabase.from("despensa").insert({ product_id: productId, family_id: FAMILY_ID, estado: nivel })
-        : { error: null };
-    if (error) {
+  /** Cambia el nivel de un producto; con null, lo saca de la despensa. Se ve al momento y se guarda por orden. */
+  function ponerNivel(productId: string, nivel: Nivel | null): Promise<boolean> {
+    setLineas((prev) => {
+      if (!nivel) return prev.filter((l) => l.product_id !== productId);
+      if (prev.some((l) => l.product_id === productId)) return prev.map((l) => (l.product_id === productId ? { ...l, estado: nivel } : l));
+      return [{ id: productId, product_id: productId, estado: nivel, products: null }, ...prev];
+    });
+    const guardado = cola.current.then(async () => {
+      const tabla = createClient().from("despensa");
+      const { error } = nivel
+        ? await tabla.upsert({ product_id: productId, family_id: FAMILY_ID, estado: nivel }, { onConflict: "family_id,product_id" })
+        : await tabla.delete().eq("family_id", FAMILY_ID).eq("product_id", productId);
+      if (!error) return true;
       console.error("Error al cambiar la despensa:", error);
+      const datos = await leer();
+      if (datos) setLineas(datos);
       return false;
-    }
-    const datos = await leer();
-    if (datos) setLineas(datos);
-    return true;
+    });
+    cola.current = guardado;
+    return guardado;
   }
 
-  return { lineas, cargando, ponerNivel };
+  /** Espera a que esté guardado todo lo que se ha tocado. */
+  const esperar = () => cola.current;
+
+  return { lineas, cargando, ponerNivel, esperar };
 }
 
 async function leer(): Promise<LineaDespensa[] | null> {
@@ -67,4 +73,13 @@ async function leer(): Promise<LineaDespensa[] | null> {
     return null;
   }
   return data as unknown as LineaDespensa[];
+}
+
+export type Duda = { product_id: string; nombre: string; emoji: string; dias: number };
+
+/** Lo que Rex sospecha que ya se ha acabado, según cada cuánto lo compráis. */
+export async function leerDudas(): Promise<Duda[]> {
+  const { data, error } = await createClient().rpc("despensa_dudas");
+  if (error) console.error("Error al preguntar a Rex qué falta:", error);
+  return (data as Duda[] | null) ?? [];
 }

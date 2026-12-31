@@ -3,6 +3,7 @@
 import { useState } from "react";
 import FilaProducto from "@/components/FilaProducto";
 import HojaNivel from "@/components/HojaNivel";
+import { notificarSeAcaba } from "@/lib/notificar";
 import type { Producto, useCesta } from "@/lib/use-cesta";
 import { useDespensa } from "@/lib/use-despensa";
 import { decir } from "@/lib/voz";
@@ -55,8 +56,10 @@ export default function ListaProductos({ productos, cesta, favoritos, onRex }: P
           actual={nivelDe(eligiendo.id)}
           onCerrar={() => setEligiendo(null)}
           onElegir={async (n) => {
-            const bien = await despensa.ponerNivel(eligiendo.id, n);
+            const antes = nivelDe(eligiendo.id);
             setEligiendo(null);
+            const bien = await despensa.ponerNivel(eligiendo.id, n);
+            if (bien && n === "casi_sin" && antes !== n) notificarSeAcaba(eligiendo.id, eligiendo.nombre);
             if (!bien) onRex("No he podido apuntarlo en la despensa. Prueba otra vez.");
           }}
         />

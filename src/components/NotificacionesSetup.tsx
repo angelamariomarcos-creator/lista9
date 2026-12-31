@@ -99,7 +99,7 @@ export default function NotificacionesSetup() {
       <p className="font-semibold">
         {estado === "error"
           ? "No he podido activar los avisos. ¿Probamos otra vez?"
-          : "¿Te aviso cuando alguien añada algo a la cesta?"}
+          : "¿Te aviso de lo que se añade a la cesta y de lo que se acaba en casa?"}
       </p>
       <button
         onClick={activar}

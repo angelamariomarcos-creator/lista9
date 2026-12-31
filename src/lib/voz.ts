@@ -9,12 +9,13 @@ let audio: HTMLAudioElement | null = null;
 let preparado = false;
 const oyentes = new Set<() => void>();
 
-// Cuánto abre la boca en cada momento de cada audio: una cifra de 0 a 3, quince por segundo
+// Para cada audio: en qué momento empieza y acaba de hablar, y desde qué punto del vídeo de Rex
+// casan mejor los gestos con esa frase. En quinceavos de segundo.
 const POR_SEGUNDO = 15;
-let gestos: Record<string, string> | null = null;
+let gestos: Record<string, [inicio: number, fin: number, desde: number]> | null = null;
 let hablando = "";
 let reloj = 0;
-const bocas = new Set<(apertura: number) => void>();
+const cuerpos = new Set<(segundo: number | null) => void>();
 
 /** Cada frase tiene su audio en /public/voz, con nombre sacado del propio texto (FNV-1a, sin el punto final). */
 export function archivoDe(frase: string): string {
@@ -37,32 +38,38 @@ function estaActiva(): boolean {
 function cargarGestos() {
   if (gestos) return;
   gestos = {};
-  fetch("/voz/boca.json")
+  fetch("/voz/gestos.json")
     .then((r) => r.json())
     .then((datos) => (gestos = datos))
-    .catch(() => (gestos = null)); // Hablará sin mover la boca; se reintenta con la frase siguiente
+    .catch(() => (gestos = null)); // Hablará sin moverse; se reintenta con la frase siguiente
 }
 
-function moverBoca() {
+function gesticular() {
   cancelAnimationFrame(reloj);
   const sonando = audio && !audio.paused && !audio.ended;
-  const apertura = sonando ? Number(gestos?.[hablando]?.[Math.floor(audio!.currentTime * POR_SEGUNDO)] ?? 0) : 0;
-  bocas.forEach((mover) => mover(apertura));
-  if (sonando) reloj = requestAnimationFrame(moverBoca);
+  const gesto = gestos?.[hablando];
+  let segundo: number | null = null;
+  if (sonando && gesto) {
+    const [inicio, fin, desde] = gesto;
+    const t = audio!.currentTime * POR_SEGUNDO;
+    if (t >= inicio && t <= fin) segundo = (desde + t - inicio) / POR_SEGUNDO;
+  }
+  cuerpos.forEach((mover) => mover(segundo));
+  if (sonando) reloj = requestAnimationFrame(gesticular);
 }
 
-/** Avisa de cuánto tiene que abrir la boca Rex (de 0 a 3) mientras habla. */
-export function seguirBoca(mover: (apertura: number) => void): () => void {
-  bocas.add(mover);
+/** Avisa a Rex de por qué segundo de su vídeo tiene que ir mientras habla, y con null cuando se calla. */
+export function seguirVoz(mover: (segundo: number | null) => void): () => void {
+  cuerpos.add(mover);
   return () => {
-    bocas.delete(mover);
+    cuerpos.delete(mover);
   };
 }
 
 function sonar(archivo: string) {
   if (!audio) {
     audio = new Audio();
-    for (const cambio of ["playing", "pause", "ended"]) audio.addEventListener(cambio, moverBoca);
+    for (const cambio of ["playing", "pause", "ended"]) audio.addEventListener(cambio, gesticular);
   }
   hablando = archivo.slice(5, -4);
   audio.src = archivo;

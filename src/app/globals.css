@@ -58,22 +58,32 @@ dialog.hoja::backdrop {
   }
 }
 
-/* La boca va encima de la cara, en el mismo sitio de los dos dibujos de Rex */
-.rex-boca {
+/* Los párpados van encima de los ojos, en el mismo sitio en las dos poses de Rex */
+.rex-ojos {
   position: absolute;
-  left: 27.86%;
-  top: 20.56%;
-  width: 39%;
-  height: 12.22%;
-  background-size: 300% 100%;
+  left: 35.92%;
+  top: 26%;
+  width: 26.76%;
+  height: 7.5%;
+  opacity: 0;
 }
 
-@keyframes rex-habla {
-  from {
-    transform: rotate(-1.6deg);
+@keyframes rex-parpadea {
+  0%,
+  95.9%,
+  98.6%,
+  100% {
+    opacity: 0;
   }
+  96.3%,
+  98.2% {
+    opacity: 1;
+  }
+}
+
+@keyframes rex-respira {
   to {
-    transform: rotate(1.8deg) translateY(-1.2%);
+    transform: scale(1.004, 1.012);
   }
 }
 
@@ -87,9 +97,12 @@ dialog.hoja::backdrop {
   .rex-asoma {
     animation: rex-asoma 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
   }
-  .rex-habla {
-    transform-origin: 50% 60%;
-    animation: rex-habla 0.42s ease-in-out infinite alternate;
+  .rex-respira {
+    transform-origin: 50% 100%;
+    animation: rex-respira 1.9s ease-in-out infinite alternate;
+  }
+  .rex-ojos {
+    animation: rex-parpadea 4.7s linear infinite;
   }
   .bocadillo {
     animation: bocadillo 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);

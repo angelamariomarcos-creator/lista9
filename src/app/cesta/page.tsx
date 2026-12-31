@@ -110,7 +110,7 @@ export default function CestaPage() {
         )}
         {vacia && (
           <div className="pt-6">
-            <div className="relative h-[300px] overflow-hidden">
+            <div className="relative mb-6 h-[204px] overflow-hidden border-b-2 border-tinta">
               <Rex gesto="duda" className="absolute left-0 top-0 w-[150px]" />
               {frases.cesta_vacia && (
                 <div className="absolute left-[176px] right-0 top-10">

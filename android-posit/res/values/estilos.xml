@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tinta">#1C2415</color>
+    <color name="rex">#3F7A2E</color>
+    <color name="mostaza">#F5C944</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/rex</item>
+        <item name="android:navigationBarColor">@color/rex</item>
+        <item name="android:windowBackground">@color/rex</item>
+    </style>
+</resources>

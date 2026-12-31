@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import Volver from "@/components/Volver";
 import { createClient } from "@/lib/supabase";
@@ -63,6 +64,12 @@ export default function CuentaPage() {
             {ocupado ? "Guardando..." : "Guardar contraseña"}
           </button>
         </form>
+        <div className="solo-android mt-8">
+          <h2 className="font-rex text-[19px] font-bold">Pósit para la pantalla de inicio</h2>
+          <Link href="/posit" className="mt-3 flex h-[56px] items-center justify-center rounded-[18px] border-2 border-tinta bg-white font-rex text-lg font-bold">
+            Poner la lista en mi móvil
+          </Link>
+        </div>
         <button onClick={salir} className="mt-8 h-12 w-full font-semibold text-carro-oscuro underline">
           Salir de la cuenta
         </button>

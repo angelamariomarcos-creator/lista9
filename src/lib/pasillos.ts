@@ -16,7 +16,7 @@ export const PASILLOS: Pasillo[] = [
   { slug: "despensa", nombre: "Despensa", imagen: "/pasillos/despensa.webp", fondo: crema },
   { slug: "bebidas", nombre: "Bebidas", imagen: "/pasillos/bebidas.webp", fondo: crema },
   { slug: "limpieza", nombre: "Limpieza", imagen: "/pasillos/limpieza.webp", fondo: verde },
-  { slug: "higiene", nombre: "Higiene", imagen: null, fondo: rosa },
+  { slug: "higiene", nombre: "Higiene", imagen: "/pasillos/higiene.webp", fondo: rosa },
   { slug: "congelados", nombre: "Congelados", imagen: "/pasillos/congelados.webp", fondo: azul },
 ];
 

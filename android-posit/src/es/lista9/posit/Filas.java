@@ -2,6 +2,7 @@ package es.lista9.posit;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Paint;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 import org.json.JSONArray;
@@ -30,9 +31,12 @@ public class Filas extends RemoteViewsService {
                 JSONObject x = lista.optJSONObject(p);
                 if (x != null) {
                     int n = x.optInt("cantidad", 1);
+                    boolean hecho = x.optBoolean("comprado");
                     v.setTextViewText(R.id.fila, x.optString("emoji", "") + " " + x.optString("nombre", "") + (n > 1 ? "  ×" + n : ""));
+                    v.setInt(R.id.fila, "setPaintFlags", Paint.ANTI_ALIAS_FLAG | (hecho ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
+                    v.setTextColor(R.id.fila, hecho ? 0x801C2415 : 0xFF1C2415);
+                    v.setOnClickFillInIntent(R.id.fila, new Intent().putExtra("id", x.optString("id")));
                 }
-                v.setOnClickFillInIntent(R.id.fila, new Intent());
                 return v;
             }
         };

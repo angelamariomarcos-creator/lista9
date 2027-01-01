@@ -43,7 +43,7 @@ public class Principal extends Activity {
         String clave = u != null && "lista9posit".equals(u.getScheme()) ? u.getQueryParameter("clave") : null;
         if (clave == null || !clave.matches("[0-9a-f]{64}")) return;
         i.setData(null);
-        Datos.caja(this).edit().putString("clave", clave).remove("lista").remove("cuando").apply();
+        Datos.caja(this).edit().putString("clave", clave).remove("lista").remove("cambios").remove("cuando").apply();
         actualizar();
     }
 
@@ -72,7 +72,7 @@ public class Principal extends Activity {
         caja.addView(rex, new LinearLayout.LayoutParams(dp(200), dp(220)));
         texto(caja, "Pósit de Rex", 30, true);
         texto(caja, !enlazado ? "Primero enlázame con vuestra lista. Se abrirá la web: toca «Enlazar este móvil»."
-            : puesto ? "Hecho. El pósit ya está en tu pantalla. Tócalo para abrir la cesta y toca la flecha para ponerlo al día."
+            : puesto ? "Hecho. En el pósit, toca un producto para tacharlo, el título para abrir la cesta y la flecha para ponerlo al día."
             : "Enlazado. Ahora pega el pósit en tu pantalla.", 17, false);
 
         if (!enlazado) boton(caja, "Enlazar con La Lista", () -> Abrir.ir(this, "/posit"));

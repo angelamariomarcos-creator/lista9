@@ -12,3 +12,6 @@ export const leerFavoritos = () => createClient().from("favoritos").select("prod
 
 export const leerDespensa = (familia: string) =>
   createClient().from("despensa").select("id, product_id, estado, products(nombre, emoji)").eq("family_id", familia).order("creado_en", { ascending: false });
+
+export const leerPlatos = () =>
+  createClient().from("platos").select("id, nombre, emoji, ultima_vez, plato_productos(products(id, nombre, emoji, categoria, precio))").order("nombre");

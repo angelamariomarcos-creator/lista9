@@ -159,6 +159,14 @@ export default function Inicio() {
               </section>
             )}
 
+            <Link href="/cenas" className="mt-5 flex min-h-[60px] max-w-xl items-center gap-3 rounded-2xl border-2 border-tinta bg-white px-3.5">
+              <span aria-hidden="true" className="text-3xl">🍳</span>
+              <span className="flex-1 font-rex text-[19px] font-bold">¿Qué cenamos?</span>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 5 L16 12 L9 19" />
+              </svg>
+            </Link>
+
             <section className="mt-5">
               <h2 className="mb-1.5 font-rex text-[19px] font-bold">Pasillos</h2>
               <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-3 lg:gap-4">

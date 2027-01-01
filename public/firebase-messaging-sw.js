@@ -6,7 +6,7 @@ const APP = "lista9-app";
 const DATOS = "lista9-datos"; // Se borra al salir de la cuenta
 const PACIENCIA = 4000;
 const PASILLOS = ["fruteria", "verdura", "panaderia", "lacteos", "carniceria", "pescaderia", "despensa", "bebidas", "limpieza", "higiene", "congelados"];
-const PAGINAS = ["/", "/cesta", "/despensa", "/historial", ...PASILLOS.map((p) => `/pasillo/${p}`)];
+const PAGINAS = ["/", "/cesta", "/despensa", "/historial", "/cenas", ...PASILLOS.map((p) => `/pasillo/${p}`)];
 const DIBUJOS = ["/rex/si.webp", "/rex/si-ojos.webp", "/rex/duda.webp", "/rex/duda-ojos.webp", "/rex/carro.webp", "/icono-192.png", ...PASILLOS.map((p) => `/pasillos/${p}.webp`)];
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -74,7 +74,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // Lo último que se leyó de la base de datos, menos la cesta
-  if (url.hostname.endsWith(".supabase.co") && /^\/rest\/v1\/(products|favoritos|despensa|historial_compras|family_members)$/.test(url.pathname)) {
+  if (url.hostname.endsWith(".supabase.co") && /^\/rest\/v1\/(products|favoritos|despensa|historial_compras|family_members|platos)$/.test(url.pathname)) {
     e.respondWith(datos(e, request));
   }
 });

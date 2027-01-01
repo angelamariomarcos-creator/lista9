@@ -14,10 +14,12 @@ import android.text.format.DateUtils;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.Date;
+import org.json.JSONArray;
 
 /** El pósit de la pantalla de inicio. */
 public class Posit extends AppWidgetProvider {
     private static final String REFRESCAR = "es.lista9.posit.REFRESCAR";
+    private static final String TACHAR = "es.lista9.posit.TACHAR";
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -29,6 +31,12 @@ public class Posit extends AppWidgetProvider {
     @Override
     public void onReceive(Context c, Intent i) {
         if (REFRESCAR.equals(i.getAction())) alDia(c);
+        else if (TACHAR.equals(i.getAction()) && i.getStringExtra("id") != null) {
+            // Primero se ve tachado y luego se manda
+            Datos.tachar(c, i.getStringExtra("id"));
+            pintar(c);
+            alDia(c);
+        }
         else super.onReceive(c, i);
     }
 
@@ -63,11 +71,14 @@ public class Posit extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, Posit.class));
         boolean enlazado = !Datos.clave(c).isEmpty();
-        int cosas = Datos.lista(c).length();
+        JSONArray lista = Datos.lista(c);
+        int cosas = lista.length();
+        int faltan = 0;
+        for (int i = 0; i < cosas; i++) if (!lista.optJSONObject(i).optBoolean("comprado")) faltan++;
         long cuando = Datos.caja(c).getLong("cuando", 0);
         for (int id : ids) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.posit);
-            v.setTextViewText(R.id.titulo, cosas > 0 ? "Compra (" + cosas + ")" : "La compra");
+            v.setTextViewText(R.id.titulo, cosas == 0 ? "La compra" : faltan == 0 ? "¡Todo!" : "Compra (" + faltan + ")");
 
             Intent filas = new Intent(c, Filas.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
             filas.setData(Uri.parse(filas.toUri(Intent.URI_INTENT_SCHEME)));
@@ -80,7 +91,7 @@ public class Posit extends AppWidgetProvider {
             Intent destino = new Intent(c, enlazado ? Abrir.class : Principal.class);
             v.setOnClickPendingIntent(R.id.papel, PendingIntent.getActivity(c, enlazado ? 1 : 2, destino, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             int mutable = android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-            v.setPendingIntentTemplate(R.id.lista, PendingIntent.getActivity(c, 3, new Intent(c, Abrir.class), mutable | PendingIntent.FLAG_UPDATE_CURRENT));
+            v.setPendingIntentTemplate(R.id.lista, PendingIntent.getBroadcast(c, 3, new Intent(c, Posit.class).setAction(TACHAR), mutable | PendingIntent.FLAG_UPDATE_CURRENT));
             v.setOnClickPendingIntent(R.id.refrescar, PendingIntent.getBroadcast(c, 4, new Intent(c, Posit.class).setAction(REFRESCAR), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             m.updateAppWidget(id, v);
         }

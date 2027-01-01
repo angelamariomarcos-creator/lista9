@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { escucharLocal, verCesta, verCestaServidor } from "@/lib/cesta-local";
 import { FAMILY_ID } from "@/lib/familia";
 import { calcularSugerencias } from "@/lib/sugerencias";
-import { leerCatalogo, leerDespensa, leerFavoritos, leerMiembros } from "@/lib/lecturas";
+import { leerCatalogo, leerDespensa, leerFavoritos, leerMiembros, leerPlatos } from "@/lib/lecturas";
 
 /** Espera a que las peticiones de esta página pasen por el service worker. */
 function alMando(): Promise<void> {
@@ -28,7 +28,7 @@ export default function SinCobertura() {
         if (!navigator.onLine) return;
         navigator.serviceWorker.controller?.postMessage({ tipo: "guardar-app" });
         // La primera vez, lo que ya se ha leído no ha pasado por él: se lee otra vez para que lo guarde
-        await Promise.all([leerCatalogo(), leerMiembros(), leerFavoritos(), leerDespensa(FAMILY_ID), calcularSugerencias()]);
+        await Promise.all([leerCatalogo(), leerMiembros(), leerFavoritos(), leerDespensa(FAMILY_ID), calcularSugerencias(), leerPlatos()]);
       } catch (e) {
         console.error("No se ha podido guardar la app para usarla sin internet:", e);
       }

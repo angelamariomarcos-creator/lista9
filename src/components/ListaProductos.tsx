@@ -50,6 +50,7 @@ export default function ListaProductos({ productos, cesta, favoritos, onRex }: P
       </ul>
       {eligiendo && (
         <HojaExistencias
+          productId={eligiendo.id}
           nombre={eligiendo.nombre}
           actual={despensa.de(eligiendo.id)}
           onCerrar={() => setEligiendo(null)}

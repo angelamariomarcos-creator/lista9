@@ -7,8 +7,11 @@ import BotonVoz from "@/components/BotonVoz";
 import Cantidad from "@/components/Cantidad";
 import CompraTerminada, { type ResumenCompra } from "@/components/CompraTerminada";
 import DibujoPasillo from "@/components/DibujoPasillo";
+import Fotos from "@/components/Fotos";
 import Hoja from "@/components/Hoja";
+import HojaFotos from "@/components/HojaFotos";
 import Rex from "@/components/Rex";
+import { useFotos } from "@/lib/fotos";
 import { euros } from "@/lib/familia";
 import { ordenPasillo, pasilloDe } from "@/lib/pasillos";
 import { pedirFrases, useRex } from "@/lib/rex";
@@ -32,6 +35,8 @@ export default function CestaPage() {
   const cesta = useCesta("cesta-compra");
   const [miembros, setMiembros] = useState<{ id: string; nombre: string }[]>([]);
   const [abierta, setAbierta] = useState<string | null>(null);
+  const [mirando, setMirando] = useState<LineaCesta | null>(null);
+  const fotos = useFotos();
   const [vaciando, setVaciando] = useState(false);
   const [terminando, setTerminando] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -144,6 +149,7 @@ export default function CestaPage() {
                 {items.map((l) => {
                   const nombre = l.products?.nombre ?? "Producto";
                   const quien = miembros.findIndex((m) => m.id === l.anadido_por);
+                  const suyas = fotos.de(l.product_id);
                   return (
                     <li key={l.id} className="flex items-center border-b border-linea last:border-0">
                       <button onClick={() => probar(cesta.marcar(l.id, !l.comprado))} aria-pressed={l.comprado} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3.5 text-left">
@@ -162,6 +168,13 @@ export default function CestaPage() {
                           </span>
                         )}
                       </button>
+                      {suyas.length > 0 && (
+                        <button onClick={() => setMirando(l)} aria-label={`Ver la foto de ${nombre}`} className="relative ml-2 flex-none">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={suyas[0].miniatura} alt="" className="size-11 rounded-[10px] border-2 border-tinta object-cover" />
+                          {suyas.length > 1 && <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full border-2 border-tinta bg-mostaza px-0.5 text-center text-xs font-bold">{suyas.length}</span>}
+                        </button>
+                      )}
                       <button onClick={() => setAbierta(l.id)} aria-label={`${nombre}: ${l.cantidad}. Cambiar cantidad o quitar`} className="flex min-h-14 min-w-14 flex-none items-center justify-center px-2">
                         <span className="rounded-lg bg-papel px-2 py-0.5 font-rex text-lg font-extrabold">×{l.cantidad}</span>
                       </button>
@@ -195,6 +208,7 @@ export default function CestaPage() {
 
       {linea && (
         <Hoja titulo={linea.products?.nombre ?? "Producto"} onCerrar={() => setAbierta(null)}>
+          {linea.product_id && <Fotos key={linea.product_id} productId={linea.product_id} nombre={linea.products?.nombre ?? "Producto"} />}
           <div className="flex items-center justify-between">
             <span className="text-lg">{euros(Number(linea.products?.precio ?? 0) * linea.cantidad)}</span>
             <Cantidad cantidad={linea.cantidad} nombre={linea.products?.nombre ?? "producto"} onCambiar={(n) => probar(cesta.cambiarCantidad(linea.id, n))} />
@@ -213,6 +227,10 @@ export default function CestaPage() {
             </button>
           </div>
         </Hoja>
+      )}
+
+      {mirando && fotos.de(mirando.product_id).length > 0 && (
+        <HojaFotos fotos={fotos.de(mirando.product_id)} nombre={mirando.products?.nombre ?? "Producto"} onCerrar={() => setMirando(null)} />
       )}
 
       {vaciando && (

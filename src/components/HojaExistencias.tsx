@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import Contador from "@/components/Contador";
+import Fotos from "@/components/Fotos";
 import Hoja from "@/components/Hoja";
 import { MINIMO, type Existencias } from "@/lib/use-despensa";
 
-type Props = { nombre: string; actual?: Existencias; onGuardar: (e: Existencias | null) => void; onCerrar: () => void };
+type Props = { productId: string; nombre: string; actual?: Existencias; onGuardar: (e: Existencias | null) => void; onCerrar: () => void };
 
 /** Cuánto hay de algo en casa y a partir de cuánto hay que avisar. */
-export default function HojaExistencias({ nombre, actual, onGuardar, onCerrar }: Props) {
+export default function HojaExistencias({ productId, nombre, actual, onGuardar, onCerrar }: Props) {
   const [cantidad, setCantidad] = useState(actual?.cantidad ?? 1);
+  const [fotoPendiente, setFotoPendiente] = useState(false);
   const [minimo, setMinimo] = useState(actual?.minimo ?? MINIMO);
 
   return (
@@ -32,9 +34,14 @@ export default function HojaExistencias({ nombre, actual, onGuardar, onCerrar }:
           <Contador valor={minimo} etiqueta="Mínimo" min={1} onCambiar={(n) => setMinimo(n ?? 1)} />
         </div>
       </div>
-      <button onClick={() => onGuardar({ cantidad, minimo })} className="mt-4 h-[54px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-lg font-extrabold">
-        Guardar
-      </button>
+      <div className="mt-4">
+        <Fotos productId={productId} nombre={nombre} onPendiente={setFotoPendiente} />
+      </div>
+      {!fotoPendiente && (
+        <button onClick={() => onGuardar({ cantidad, minimo })} className="h-[54px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-lg font-extrabold">
+          Guardar
+        </button>
+      )}
       {actual && (
         <button onClick={() => onGuardar(null)} className="mx-auto mt-2 block h-11 px-4 font-semibold text-carro-oscuro underline">
           No lo controles más

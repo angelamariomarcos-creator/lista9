@@ -74,8 +74,9 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // Lo último que se leyó de la base de datos, menos la cesta
-  if (url.hostname.endsWith(".supabase.co") && /^\/rest\/v1\/(products|favoritos|despensa|historial_compras|family_members|platos)$/.test(url.pathname)) {
-    e.respondWith(datos(e, request));
+  if (url.hostname.endsWith(".supabase.co") && /^\/rest\/v1\/(products|favoritos|despensa|historial_compras|family_members|platos|producto_fotos)$/.test(url.pathname)) {
+    // Una foto en grande no cambia nunca: guardada una vez, no se vuelve a pedir
+    e.respondWith(url.searchParams.get("select") === "imagen" ? fotoGuardada(e) : datos(e, request));
   }
 });
 
@@ -102,6 +103,16 @@ async function primeroGuardado(e, ruta) {
   if (ya) return ya;
   const r = await fetch(e.request);
   if (r.status === 200) e.waitUntil(caja.put(ruta, r.clone()));
+  return r;
+}
+
+async function fotoGuardada(e) {
+  const caja = await caches.open(DATOS);
+  const ya = await caja.match(e.request.url, { ignoreVary: true });
+  if (ya) return ya;
+  const r = await fetch(e.request);
+  const contenido = r.status === 200 && (await r.clone().text());
+  if (contenido && contenido.includes("data:image/")) e.waitUntil(caja.put(e.request.url, r.clone()));
   return r;
 }
 

@@ -16,7 +16,8 @@ export default function Hoja({ titulo, onCerrar, children }: { titulo: string; o
       ref={ref}
       className="hoja"
       aria-label={titulo}
-      onClose={onCerrar}
+      // React también trae aquí el cierre de las hojas abiertas encima de esta
+      onClose={(e) => e.target === ref.current && onCerrar()}
       onClick={(e) => {
         if (e.target === ref.current) ref.current?.close();
       }}

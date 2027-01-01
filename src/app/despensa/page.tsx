@@ -174,6 +174,7 @@ export default function DespensaPage() {
 
       {abierta && (
         <HojaExistencias
+          productId={abierta.product_id}
           nombre={abierta.products?.nombre ?? "Producto"}
           actual={abierta}
           onCerrar={() => setAbierta(null)}

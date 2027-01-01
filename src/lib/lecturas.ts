@@ -22,5 +22,9 @@ export async function leerVeces(): Promise<Map<string, number>> {
   return veces;
 }
 
+export const leerFotos = () => createClient().from("producto_fotos").select("id, product_id, tienda, miniatura").order("creado_en");
+
+export const leerFoto = (id: string) => createClient().from("producto_fotos").select("imagen").eq("id", id).maybeSingle();
+
 export const leerPlatos = () =>
   createClient().from("platos").select("id, nombre, emoji, ultima_vez, plato_productos(products(id, nombre, emoji, categoria, precio))").order("nombre");

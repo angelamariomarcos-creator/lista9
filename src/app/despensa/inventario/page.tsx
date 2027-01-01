@@ -3,19 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Contador from "@/components/Contador";
 import DibujoPasillo from "@/components/DibujoPasillo";
 import { PASILLOS, pasilloDe } from "@/lib/pasillos";
 import { leerCatalogo } from "@/lib/lecturas";
 import type { Producto } from "@/lib/use-cesta";
-import { NIVELES, useDespensa } from "@/lib/use-despensa";
+import { falta, useDespensa } from "@/lib/use-despensa";
 
-const CORTO = { casi_sin: "Se acaba", poco: "Poco", suficiente: "De sobra" };
-const COLOR = { casi_sin: "bg-carro", poco: "bg-mostaza", suficiente: "bg-rex" };
-
-/** Recorrer la casa pasillo a pasillo y apuntar cuánto queda de cada cosa. Aquí no se avisa a nadie. */
+/** Recorrer la casa pasillo a pasillo y apuntar cuánto hay de cada cosa. Aquí no se avisa a nadie. */
 export default function InventarioPage() {
   const router = useRouter();
-  const { lineas, cargando, ponerNivel, esperar } = useDespensa();
+  const { lineas, cargando, de, poner, esperar } = useDespensa();
   const [productos, setProductos] = useState<Producto[] | null>(null);
   const [paso, setPaso] = useState(0);
   const [error, setError] = useState("");
@@ -42,10 +40,9 @@ export default function InventarioPage() {
     window.scrollTo(0, 0);
   }
 
-  async function marcar(p: Producto, clave: (typeof NIVELES)[number]["clave"]) {
-    const ya = lineas.find((l) => l.product_id === p.id)?.estado === clave;
+  async function contar(p: Producto, cantidad: number | null) {
     setError("");
-    if (!(await ponerNivel(p.id, ya ? null : clave))) setError(`No he podido guardar ${p.nombre}. Prueba otra vez.`);
+    if (!(await poner(p, cantidad === null ? null : { cantidad }))) setError(`No he podido guardar ${p.nombre}. Prueba otra vez.`);
   }
 
   async function terminar() {
@@ -72,37 +69,18 @@ export default function InventarioPage() {
       </header>
 
       <div className="mx-auto max-w-2xl px-5">
-        <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-papel py-2.5 pr-2.5">
-          <p className="flex-1 pr-2 text-sm/[18px] text-gris">Lo que no haya, no lo toques.</p>
-          {NIVELES.map((n) => (
-            <span key={n.clave} aria-hidden="true" className="w-[50px] text-center text-[12px]/[14px] font-bold">
-              {CORTO[n.clave]}
-            </span>
-          ))}
-        </div>
+        <p className="py-3 text-gris">Pon cuántos hay. Un cero es que falta; lo que no uséis, no lo toques.</p>
         {error && <p role="alert" className="mb-2 rounded-2xl bg-carro px-4 py-3 font-semibold text-white">{error}</p>}
         {!listo && <p className="py-10 text-center text-gris">Abriendo armarios...</p>}
         {listo && (
           <ul className="grid gap-2">
             {aqui.map((p) => {
-              const nivel = lineas.find((l) => l.product_id === p.id)?.estado;
+              const l = de(p.id);
               return (
                 <li key={p.id} className="flex min-h-[62px] items-center gap-1.5 rounded-[18px] bg-white py-1.5 pl-3 pr-2.5">
                   <span aria-hidden="true" className="text-[26px]">{p.emoji}</span>
                   <p className="min-w-0 flex-1 px-1 text-base/[20px] font-semibold">{p.nombre}</p>
-                  {NIVELES.map((n) => (
-                    <button
-                      key={n.clave}
-                      onClick={() => marcar(p, n.clave)}
-                      aria-pressed={nivel === n.clave}
-                      aria-label={`${p.nombre}: ${n.nombre.toLowerCase()}`}
-                      className={`flex h-[46px] w-[50px] flex-none flex-col-reverse items-center justify-center gap-1 rounded-xl border-2 ${nivel === n.clave ? `border-tinta ${COLOR[n.clave]}` : "border-linea bg-white"}`}
-                    >
-                      {Array.from({ length: n.barras }, (_, i) => (
-                        <span key={i} className={`h-1.5 w-5 rounded-full ${nivel !== n.clave ? "bg-[#a9b39a]" : n.clave === "poco" ? "bg-tinta" : "bg-white"}`} />
-                      ))}
-                    </button>
-                  ))}
+                  <Contador valor={l?.cantidad ?? null} etiqueta={p.nombre} falta={l && falta(l)} vacio onCambiar={(n) => contar(p, n)} />
                 </li>
               );
             })}

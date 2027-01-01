@@ -1,12 +1,13 @@
 import { sinTildes } from "@/lib/pasillos";
 import type { Producto } from "@/lib/use-cesta";
-import type { Nivel } from "@/lib/use-despensa";
+
+type Nivel = "casi_sin" | "poco" | "suficiente";
 
 /**
  * Entiende una frase dictada, que llega sin comas: «dos de tomates leche se acaba el aceite».
  * `opciones` lleva más de un producto cuando no está claro cuál es, con el más probable delante.
  */
-export type Cosa = { opciones: Producto[]; cantidad: number | null; nivel: Nivel | null };
+export type Cosa = { opciones: Producto[]; cantidad: number | null; nivel: Nivel | null; minimo: number | null };
 export type Entendido = { cosas: Cosa[]; raros: string[] };
 
 type Palabra = { texto: string; llana: string; raiz: string; corte: boolean };
@@ -177,6 +178,7 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
     const raros: string[] = [];
     let cantidad: number | null = null;
     let nivel: Nivel | null = null;
+    let minimo: number | null = null;
     let pegado = false; // El nivel vale también para lo que venga detrás
     let raro: Palabra[] = [];
     let i = 0;
@@ -201,6 +203,22 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
       const p = ps[i];
       const corteAntes = i > 0 && ps[i - 1].corte;
       if (corteAntes) soltarRaro();
+
+      // «leche, mínimo dos»
+      if (p.llana === "minimo" || p.llana === "minima") {
+        soltarRaro();
+        let j = i + 1;
+        while (ps[j]?.llana === "de" || ps[j]?.llana === "es") j++;
+        const cuantos = ps[j] && esNumero(ps[j]);
+        if (cuantos !== undefined) {
+          const tope = Math.min(99, Math.max(1, cuantos));
+          if (cosas.length > 0) cosas[cosas.length - 1].minimo = tope;
+          else minimo = tope;
+          cantidad = null;
+          i = j + 1;
+          continue;
+        }
+      }
 
       const cuanto = cuantoEn(ps, i);
       if (cuanto) {
@@ -235,14 +253,15 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
           i = fin + 1;
           continue;
         }
-        if (junto() && UNEN.has(ps[fin].llana) && fin + 1 < ps.length) {
+        if (junto() && UNEN.has(ps[fin].llana) && fin + 1 < ps.length && !ps.slice(fin + 1, fin + 3).some((x) => /^minim[oa]$/.test(x.llana))) {
           // «atún en aceite de oliva» es atún
           const resto = buscar(ps, fin + 1);
           fin = resto?.fin ?? fin + 2;
         }
         if (junto() && ps[fin].llana === "de" && ADJETIVOS.has(ps[fin + 1]?.llana)) fin += 2;
-        cosas.push({ opciones: h.opciones, cantidad, nivel });
+        cosas.push({ opciones: h.opciones, cantidad, nivel, minimo });
         cantidad = null;
+        minimo = null;
         if (!pegado) nivel = null;
         i = fin;
         continue;

@@ -1,23 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import Cantidad from "@/components/Cantidad";
+import Contador from "@/components/Contador";
 import Hoja from "@/components/Hoja";
 import HojaNuevo from "@/components/HojaNuevo";
 import { prepararOido } from "@/lib/dictado";
 import { leerCatalogo, leerVeces } from "@/lib/lecturas";
 import type { Producto } from "@/lib/use-cesta";
-import type { Nivel } from "@/lib/use-despensa";
+import { MINIMO } from "@/lib/use-despensa";
 import { useOido, type Problema } from "@/lib/use-oido";
 
-export type Dictado = { producto: Producto; cantidad: number; nivel: Nivel };
+/** `acabado`: ha dicho que ya no queda. `minimo`: solo si lo ha dicho. */
+export type Dictado = { producto: Producto; cantidad: number; acabado: boolean; minimo?: number };
 type Apunte = Dictado & { opciones: Producto[] };
 type Borrador = { apuntes: Apunte[]; raros: string[] };
 type Modo = "cesta" | "despensa";
 
 const TEXTOS = {
   cesta: { titulo: "Dictar la compra", ejemplo: "«Leche, dos de tomates y cerveza»" },
-  despensa: { titulo: "Dictar lo que hay", ejemplo: "«Hay arroz, poca leche, se acaba el aceite»" },
+  despensa: { titulo: "Dictar lo que hay", ejemplo: "«Dos de arroz, tres de leche, no queda aceite»" },
 };
 const PROBLEMAS: Record<Problema, string> = {
   "no-hay": "Este navegador no sabe escuchar. Prueba con Chrome, o escríbelo aquí.",
@@ -25,11 +26,6 @@ const PROBLEMAS: Record<Problema, string> = {
   "sin-red": "Para escucharte necesito internet. Mientras vuelve, escríbelo aquí.",
   "sin-micro": "No encuentro ningún micrófono. Escríbelo aquí.",
 };
-const NIVEL: { clave: Nivel; nombre: string; color: string }[] = [
-  { clave: "casi_sin", nombre: "Se acaba", color: "bg-carro text-white" },
-  { clave: "poco", nombre: "Poco", color: "bg-mostaza" },
-  { clave: "suficiente", nombre: "De sobra", color: "bg-rex text-white" },
-];
 
 /** Si se cierra sin querer o se apaga el móvil, lo dictado sigue ahí. */
 function leerBorrador(modo: Modo): Borrador {
@@ -87,9 +83,11 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
       let lista = b.apuntes;
       for (const c of cosas) {
         const ya = lista.find((a) => a.producto.id === c.opciones[0].id || (c.opciones.length > 1 && c.opciones.some((o) => o.id === a.producto.id)));
+        const acabado = c.nivel === "casi_sin";
+        const cuantos = modo === "despensa" && acabado ? 0 : (c.cantidad ?? (modo === "despensa" && c.nivel === "suficiente" ? 2 : null));
         const apunte: Apunte = ya
-          ? { ...ya, cantidad: c.cantidad ?? ya.cantidad, nivel: c.nivel ?? ya.nivel }
-          : { producto: c.opciones[0], opciones: c.opciones, cantidad: c.cantidad ?? 1, nivel: c.nivel ?? "suficiente" };
+          ? { ...ya, cantidad: cuantos ?? ya.cantidad, acabado, minimo: c.minimo ?? ya.minimo }
+          : { producto: c.opciones[0], opciones: c.opciones, cantidad: cuantos ?? 1, acabado, minimo: c.minimo ?? undefined };
         lista = [apunte, ...lista.filter((a) => a !== ya)];
       }
       return { apuntes: lista, raros: [...new Set([...nuevosRaros, ...b.raros])] };
@@ -132,7 +130,7 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
     setCreando(null);
     setCatalogo((prev) => prev && { ...prev, productos: [...prev.productos.filter((x) => x.id !== p.id), p] });
     cambiar((b) => ({
-      apuntes: [{ producto: p, opciones: [p], cantidad: 1, nivel: "suficiente" }, ...b.apuntes.filter((a) => a.producto.id !== p.id)],
+      apuntes: [{ producto: p, opciones: [p], cantidad: 1, acabado: false }, ...b.apuntes.filter((a) => a.producto.id !== p.id)],
       raros: b.raros.filter((r) => r !== raro),
     }));
   }
@@ -207,12 +205,16 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
 
       {n > 0 && (
         <ul className="mt-5 grid gap-2" aria-label="Lo que he apuntado">
-          {apuntes.map(({ producto: p, opciones, cantidad, nivel }) => (
+          {apuntes.map(({ producto: p, opciones, cantidad, minimo, acabado }) => (
             <li key={p.id} className="rounded-2xl bg-papel py-1.5 pl-3 pr-1">
               <div className="flex min-h-12 items-center gap-2.5">
                 <span aria-hidden="true" className="text-[26px]">{p.emoji}</span>
-                <span className="min-w-0 flex-1 text-[17px]/[21px] font-semibold">{p.nombre}</span>
-                {modo === "cesta" && <Cantidad cantidad={cantidad} nombre={p.nombre} onCambiar={(c) => (c < 1 ? quitar(p.id) : retocar(p.id, { cantidad: Math.min(99, c) }))} />}
+                <span className="min-w-0 flex-1 text-[17px]/[21px] font-semibold">
+                  {p.nombre}
+                  {modo === "despensa" && minimo !== undefined && <span className="block text-sm font-normal text-gris">Mínimo {minimo}</span>}
+                  {modo === "cesta" && acabado && <span className="block text-sm font-normal text-gris">En casa no queda</span>}
+                </span>
+                <Contador valor={cantidad} etiqueta={p.nombre} min={modo === "cesta" ? 1 : 0} falta={modo === "despensa" && cantidad < (minimo ?? MINIMO)} onCambiar={(c) => retocar(p.id, { cantidad: c ?? 0 })} />
                 <Fuera etiqueta={`Quitar ${p.nombre}`} onClick={() => quitar(p.id)} />
               </div>
               {opciones.length > 1 && (
@@ -221,15 +223,6 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
                   {opciones.map((o) => (
                     <button key={o.id} onClick={() => elegir(p.id, o)} className={`h-11 rounded-full border-2 px-3 text-[15px] font-semibold ${o.id === p.id ? "border-tinta bg-mostaza" : "border-linea bg-white"}`}>
                       {o.nombre}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {modo === "despensa" && (
-                <div role="group" aria-label={`Cuánto queda de ${p.nombre}`} className="mb-1.5 mr-2 grid grid-cols-3 gap-1.5">
-                  {NIVEL.map((v) => (
-                    <button key={v.clave} onClick={() => retocar(p.id, { nivel: v.clave })} aria-pressed={nivel === v.clave} className={`h-11 rounded-xl border-2 text-[15px] font-semibold ${nivel === v.clave ? `border-tinta ${v.color}` : "border-linea bg-white"}`}>
-                      {v.nombre}
                     </button>
                   ))}
                 </div>

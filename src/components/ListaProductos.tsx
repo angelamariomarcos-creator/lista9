@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import FilaProducto from "@/components/FilaProducto";
-import HojaNivel from "@/components/HojaNivel";
+import HojaExistencias from "@/components/HojaExistencias";
 import { notificarSeAcaba } from "@/lib/notificar";
 import type { Producto, useCesta } from "@/lib/use-cesta";
-import { useDespensa } from "@/lib/use-despensa";
+import { falta, useDespensa } from "@/lib/use-despensa";
 import { decir } from "@/lib/voz";
 
 type Favoritos = { ids: string[]; alternar: (id: string) => Promise<boolean> };
@@ -25,8 +25,6 @@ export default function ListaProductos({ productos, cesta, favoritos, onRex }: P
     onRex(frase ?? `No he podido añadir ${p.nombre}. Prueba otra vez.`);
   }
 
-  const nivelDe = (id: string) => despensa.lineas.find((l) => l.product_id === id)?.estado;
-
   return (
     <>
       <ul className="grid gap-2 lg:grid-cols-2 min-[112rem]:grid-cols-3">
@@ -37,7 +35,7 @@ export default function ListaProductos({ productos, cesta, favoritos, onRex }: P
               key={p.id}
               producto={p}
               linea={linea}
-              nivel={nivelDe(p.id)}
+              enCasa={despensa.de(p.id)}
               favorito={favoritos.ids.includes(p.id)}
               onFavorito={async () => {
                 if (!(await favoritos.alternar(p.id))) onRex("No he podido guardar el favorito. Prueba otra vez.");
@@ -45,21 +43,21 @@ export default function ListaProductos({ productos, cesta, favoritos, onRex }: P
               ocupado={anadiendo === p.id}
               onAnadir={() => anadir(p)}
               onCantidad={(n) => linea && cesta.cambiarCantidad(linea.id, n)}
-              onNivel={() => setEligiendo(p)}
+              onEnCasa={() => setEligiendo(p)}
             />
           );
         })}
       </ul>
       {eligiendo && (
-        <HojaNivel
+        <HojaExistencias
           nombre={eligiendo.nombre}
-          actual={nivelDe(eligiendo.id)}
+          actual={despensa.de(eligiendo.id)}
           onCerrar={() => setEligiendo(null)}
-          onElegir={async (n) => {
-            const antes = nivelDe(eligiendo.id);
+          onGuardar={async (e) => {
+            const antes = despensa.de(eligiendo.id);
             setEligiendo(null);
-            const bien = await despensa.ponerNivel(eligiendo.id, n);
-            if (bien && n === "casi_sin" && antes !== n) notificarSeAcaba(eligiendo.id, eligiendo.nombre);
+            const bien = await despensa.poner(eligiendo, e);
+            if (bien && e && falta(e) && !(antes && falta(antes))) notificarSeAcaba(eligiendo.id, eligiendo.nombre);
             if (!bien) onRex("No he podido apuntarlo en la despensa. Prueba otra vez.");
           }}
         />

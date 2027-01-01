@@ -3,7 +3,7 @@ export const CLAVE_TOKEN_PUSH = "lista9-token-push";
 /** Avisa al resto de la familia de que algo ha entrado en la cesta. */
 export const notificarProducto = (producto: string) => avisar({ producto });
 
-/** Avisa al resto de la familia de que algo se acaba en casa. */
+/** Avisa al resto de la familia de que algo falta en casa. */
 export const notificarSeAcaba = (id: string, producto: string) => avisar({ producto, seAcaba: id });
 
 // Si falla, no interrumpe la compra

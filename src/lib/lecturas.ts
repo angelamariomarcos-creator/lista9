@@ -11,7 +11,7 @@ export const leerMiembros = () => createClient().from("family_members").select("
 export const leerFavoritos = () => createClient().from("favoritos").select("product_id").order("creado_en", { ascending: false });
 
 export const leerDespensa = (familia: string) =>
-  createClient().from("despensa").select("id, product_id, estado, products(nombre, emoji)").eq("family_id", familia).order("creado_en", { ascending: false });
+  createClient().from("despensa").select("id, product_id, estado, cantidad, minimo, products(nombre, emoji)").eq("family_id", familia).order("creado_en", { ascending: false });
 
 /** Cuántas veces se ha comprado cada cosa, para acertar cuando alguien dice «leche» a secas. */
 export async function leerVeces(): Promise<Map<string, number>> {

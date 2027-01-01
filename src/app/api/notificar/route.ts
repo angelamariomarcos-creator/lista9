@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { enviarAviso } from "@/lib/avisos";
 import { clienteDeLaFamilia } from "@/lib/supabase-server";
 
-/** Avisa a los demás de que alguien ha añadido algo a la cesta o, si llega `seAcaba`, de que se termina en casa. */
+/** Avisa a los demás de que alguien ha añadido algo a la cesta o, si llega `seAcaba`, de que falta en casa. */
 export async function POST(request: NextRequest) {
   const supabase = await clienteDeLaFamilia();
   if (!supabase) {
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (seAcaba) {
     const { data: frase, error: errorRex } = await supabase.rpc("rex_se_acaba", { p_product_id: seAcaba });
     if (errorRex) console.error("Rex no ha encontrado qué decir:", errorRex);
-    aviso = { titulo: `🦖 Se acaba: ${producto}`, texto: frase || "Rex lo ha visto con sus propios ojos.", enlace: "/despensa" };
+    aviso = { titulo: `🦖 Falta: ${producto}`, texto: frase || "Rex lo ha visto con sus propios ojos.", enlace: "/despensa" };
   }
 
   // Se avisa a todos menos al móvil desde el que se ha hecho

@@ -16,6 +16,7 @@ import { calcularSugerencias, type Sugerencia } from "@/lib/sugerencias";
 import { leerCatalogo } from "@/lib/lecturas";
 import { useFavoritos } from "@/lib/use-favoritos";
 import { useCesta, type Producto } from "@/lib/use-cesta";
+import { guardarExistencias } from "@/lib/use-despensa";
 import { decir } from "@/lib/voz";
 
 export default function Inicio() {
@@ -63,6 +64,9 @@ export default function Inicio() {
   }
 
   async function echarDictado(cosas: Dictado[]) {
+    // «Se ha acabado la leche»: a la cesta, y en casa ya no queda
+    const acabados = cosas.filter((c) => c.acabado);
+    if (acabados.length > 0) guardarExistencias(acabados.map((c) => ({ id: c.producto.id, cantidad: 0 })));
     const frases = await Promise.all(cosas.map((c) => cesta.anadirVarios(c.producto, c.cantidad)));
     const ultima = frases.filter(Boolean).pop() ?? null;
     if (!frases.includes(null)) decir(ultima);

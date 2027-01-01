@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callar } from "@/lib/voz";
 
-type Trozo = { isFinal: boolean; 0: { transcript: string } };
+type Trozo = ArrayLike<{ transcript: string }> & { isFinal: boolean };
 type Oido = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives: number;
   start(): void;
   stop(): void;
   abort(): void;
   onresult: ((e: { resultIndex: number; results: ArrayLike<Trozo> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onaudiostart: (() => void) | null;
 };
 type ConOido = { SpeechRecognition?: new () => Oido; webkitSpeechRecognition?: new () => Oido };
 
 export type Problema = "no-hay" | "sin-permiso" | "sin-red" | "sin-micro";
 const MUDO = 6; // Escuchas seguidas sin oír nada antes de dejarlo
 
-/** El dictado del navegador. `alOir` recibe cada frase cuando se termina de decir. */
-export function useOido(alOir: (frase: string) => void) {
+/** El dictado del navegador. `alOir` recibe cada frase cuando se termina de decir, en todas las versiones que ha creído oír. */
+export function useOido(alOir: (versiones: string[]) => void) {
   const [escuchando, setEscuchando] = useState(false);
+  const [listo, setListo] = useState(false); // Entre frase y frase, el móvil tarda un momento en volver a oír
   const [oyendo, setOyendo] = useState("");
   const [problema, setProblema] = useState<Problema | null>(null);
   const oido = useRef<Oido | null>(null);
@@ -48,27 +51,36 @@ export function useOido(alOir: (frase: string) => void) {
     o.lang = "es-ES";
     o.continuous = seguido;
     o.interimResults = true;
+    o.maxAlternatives = 6;
+    o.onaudiostart = () => oido.current === o && setListo(true);
     let pendiente = "";
+    let otras: string[] = []; // Las demás versiones de lo pendiente
     let hechos = 0;
     let calladas = 0;
     let inicio = Date.now();
 
-    const soltar = (frase: string) => {
-      if (!frase.trim()) return;
+    const soltar = () => {
+      const versiones = [...new Set([pendiente, ...otras].map((v) => v.trim()).filter(Boolean))];
+      pendiente = "";
+      otras = [];
+      if (versiones.length === 0) return;
       calladas = -1;
-      avisar.current(frase.trim());
+      avisar.current(versiones);
     };
     o.onresult = (e) => {
       if (oido.current !== o) return;
       pendiente = "";
+      otras = [];
       for (let i = hechos; i < e.results.length; i++) {
-        const { isFinal, 0: t } = e.results[i];
-        if (seguido && isFinal) {
-          soltar(pendiente + t.transcript);
-          pendiente = "";
+        const [t, ...mas] = Array.from(e.results[i], (v) => v.transcript);
+        // Android repite lo anterior y lo alarga
+        const antes = !seguido && t.trim().startsWith(pendiente.trim()) ? "" : pendiente;
+        pendiente = `${antes} ${t}`;
+        otras = mas.map((v) => `${antes} ${v}`);
+        if (seguido && e.results[i].isFinal) {
+          soltar();
           hechos = i + 1;
-        } else if (!seguido && pendiente && t.transcript.trim().startsWith(pendiente.trim())) pendiente = t.transcript;
-        else pendiente += ` ${t.transcript}`;
+        }
       }
       setOyendo(pendiente.trim());
     };
@@ -79,8 +91,8 @@ export function useOido(alOir: (frase: string) => void) {
     };
     o.onend = () => {
       if (oido.current !== o) return;
-      soltar(pendiente);
-      pendiente = "";
+      soltar();
+      setListo(false);
       hechos = 0;
       setOyendo("");
       calladas++;
@@ -126,5 +138,5 @@ export function useOido(alOir: (frase: string) => void) {
     []
   );
 
-  return { escuchando, oyendo, problema, empezar, parar };
+  return { escuchando, listo, oyendo, problema, empezar, parar };
 }

@@ -5,10 +5,13 @@ type Nivel = "casi_sin" | "poco" | "suficiente";
 
 /**
  * Entiende una frase dictada, que llega sin comas: «dos de tomates leche se acaba el aceite».
- * `opciones` lleva más de un producto cuando no está claro cuál es, con el más probable delante.
+ * El navegador manda varias versiones de lo que ha oído: se queda la que más productos reconoce.
+ * `oido` es lo que se entendió de verdad, si ha habido que adivinar. `opciones` lleva más de un producto cuando no está claro cuál es, con el más probable delante.
  */
-export type Cosa = { opciones: Producto[]; cantidad: number | null; nivel: Nivel | null; minimo: number | null };
-export type Entendido = { cosas: Cosa[]; raros: string[] };
+export type Cosa = { opciones: Producto[]; cantidad: number | null; nivel: Nivel | null; minimo: number | null; oido?: string };
+/** Lo que no está en el catálogo, con lo que más se le parece. */
+export type Raro = { dicho: string; parecidos: Producto[] };
+export type Entendido = { cosas: Cosa[]; raros: Raro[] };
 
 type Palabra = { texto: string; llana: string; raiz: string; corte: boolean };
 type Hallazgo = { opciones: Producto[]; fin: number };
@@ -24,18 +27,18 @@ const NUMEROS: Record<string, number> = {
 };
 const ENVASES = new Set(
   lista(
-    "kilo kilos litro litros paquete paquetes bote botes lata latas botella botellas bolsa bolsas caja cajas brik briks carton cartones bandeja bandejas tarro tarros docena docenas pack packs rollo rollos lonchas garrafa garrafas barra barras tableta tabletas manojo unidad unidades cosa cosas"
+    "kilo kilos litro litros paquete paquetes bote botes lata latas botella botellas bolsa bolsas caja cajas brik briks brick bricks bric brics sobre sobres carton cartones bandeja bandejas tarro tarros docena docenas pack packs rollo rollos lonchas garrafa garrafas barra barras tableta tabletas manojo unidad unidades cosa cosas"
   )
 );
 const PESOS = new Set(lista("gramo gramos mililitros centilitros gr g ml"));
 const RELLENO = new Set(
   lista(
-    "y e o pues tambien luego ademas eh em vale bueno venga rex por favor quiero queremos necesito necesitamos hace hacen falta faltan apunta apuntame anade anademe pon ponme mete compra comprar compres compremos trae traeme traer hay habia tengo tenemos queda quedan quedaba me nos te se ya mas aqui esta este esto estos veo unos unas que lista cesta compra nevera despensa armario casa ver solo es son si no"
+    "y e o pues tambien luego ademas eh em vale bueno venga rex por favor quiero queremos necesito necesitamos hace hacen falta faltan apunta apuntame anade anademe pon ponme mete compra comprar compres compremos trae traeme traer hay habia tengo tenemos queda quedan quedaba me nos te se ya mas aqui esta este esto estos veo unos unas que lista cesta compra nevera despensa armario casa ver solo es son si no enrique tipo marca"
   )
 );
 /** Detrás de un producto no cambian cuál es: «pimientos rojos». */
 const ADJETIVOS = new Set(
-  lista("rojo rojos roja rojas verde verdes amarillo amarillos amarilla amarillas morada moradas maduro maduros madura maduras fresco frescos fresca frescas grande grandes pequeno pequenos pequena pequenas bueno buenos buena buenas normal normales corral")
+  lista("rojo rojos roja rojas verde verdes amarillo amarillos amarilla amarillas morada moradas maduro maduros madura maduras fresco frescos fresca frescas grande grandes pequeno pequenos pequena pequenas bueno buenos buena buenas normal normales corral fina fino finas finos gorda gordo entero enteros enteras natural casero casera cocido cocidos cocida cocidas")
 );
 
 /** Cómo se dice cuánto queda. `verbo`: puede ir delante o detrás del producto. `varios`: vale para todo lo que sigue. */
@@ -68,7 +71,9 @@ const APODOS: [string, string][] = [
   ["jamon york", "jamon cocido"], ["york", "jamon cocido"], ["barra pan", "pan barra"], ["pan bimbo", "pan molde"],
   ["lonchas queso", "queso lonchas"], ["queso lonchas", "queso lonchas"], ["latas atun", "atun lata"], ["lata atun", "atun lata"],
   ["lata mejillones", "mejillon lata"], ["latas mejillones", "mejillon lata"],
-  ["macarrones", "pasta"], ["espaguetis", "pasta"], ["espagueti", "pasta"], ["fideos", "pasta"], ["tallarines", "pasta"],
+  ["espagueti", "espaguetis"], ["spaghetti", "espaguetis"], ["tallarines", "pasta"], ["nescafe", "cafe soluble"], ["nocilla", "crema cacao"], ["nutella", "crema cacao"],
+  ["maicena", "harina maiz"], ["sopa sobre", "sopa sobre"], ["avecrem", "pastillas caldo"], ["kleenex", "pañuelos papel"], ["clinex", "pañuelos papel"], ["cuscus", "cuscus"],
+  ["actimel", "yogur liquido"], ["philadelphia", "crema queso"], ["pure patata", "pure patatas"], ["guisqui", "whisky"],
   ["papas", "patatas"], ["bananas", "platanos"], ["mahonesa", "mayonesa"], ["habichuelas", "alubias"], ["judias blancas", "alubias"],
   ["fairy", "lavavajillas"], ["mistol", "lavavajillas"], ["lavaplatos", "lavavajillas"], ["fregasuelos", "friegasuelos"],
   ["detergente ropa", "detergente lavadora"], ["detergente", "detergente lavadora"], ["jabon ducha", "gel ducha"], ["champus", "champu"],
@@ -82,6 +87,27 @@ function raizDe(llana: string): string {
   return raiz.replace(/z$/, "c");
 }
 
+/** Como suena: harina y «arina», vino y «bino». */
+function sonido(llana: string): string {
+  return llana
+    .replace(/h/g, "").replace(/v/g, "b").replace(/ll/g, "y").replace(/qu/g, "k").replace(/gu(?=[ei])/g, "g")
+    .replace(/g(?=[ei])/g, "j").replace(/c(?=[ei])/g, "s").replace(/[ck]/g, "k").replace(/z/g, "s").replace(/(.)\1/g, "$1").replace(/s$/, "");
+}
+
+/** De 0 a 1. Perder el principio de la palabra resta poco, que es lo que más se come el micrófono. */
+function parecido(a: string, b: string): number {
+  if (a === b) return 1;
+  let fila = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nueva = [i];
+    for (let j = 1; j <= b.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    fila = nueva;
+  }
+  let cola = 0;
+  while (cola < Math.min(a.length, b.length) && a[a.length - 1 - cola] === b[b.length - 1 - cola]) cola++;
+  return Math.max(1 - fila[b.length] / Math.max(a.length, b.length), cola >= 4 ? (0.95 * cola) / b.length : 0);
+}
+
 function trocear(frase: string): Palabra[] {
   const palabras: Palabra[] = [];
   for (const texto of frase.replace(/([,;.:!?¡¿]+)(?=\s|$)/g, " $1 ").split(/\s+/)) {
@@ -92,7 +118,7 @@ function trocear(frase: string): Palabra[] {
   return palabras;
 }
 
-type Ficha = { producto: Producto; raices: string[]; nombres: boolean[] };
+type Ficha = { producto: Producto; raices: string[]; nombres: boolean[]; sonidos: string[] };
 
 export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
   const vistos = new Set<string>();
@@ -102,8 +128,8 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
     const clave = palabras.map((p) => p.llana).join(" ");
     if (!clave || vistos.has(clave)) continue;
     vistos.add(clave);
-    const utiles = palabras.flatMap((p, i) => (MUDAS.has(p.llana) ? [] : [{ raiz: p.raiz, nombre: i === 0 || palabras[i - 1].llana === "de" }]));
-    if (utiles.length > 0) fichas.push({ producto, raices: utiles.map((u) => u.raiz), nombres: utiles.map((u) => u.nombre) });
+    const utiles = palabras.flatMap((p, i) => (MUDAS.has(p.llana) ? [] : [{ raiz: p.raiz, sonido: sonido(p.llana), nombre: i === 0 || /^del?$/.test(palabras[i - 1].llana) }]));
+    if (utiles.length > 0) fichas.push({ producto, raices: utiles.map((u) => u.raiz), nombres: utiles.map((u) => u.nombre), sonidos: utiles.map((u) => u.sonido) });
   }
 
   /** El producto que empieza en la palabra `i`, el que más palabras seguidas aproveche. */
@@ -172,10 +198,28 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
     return CUANTO.find(({ dicho }) => dicho.every((d, k) => ps[i + k]?.llana === d && (k === dicho.length - 1 || !ps[i + k].corte)));
   }
 
-  return function entender(frase: string): Entendido {
+  /** Lo que más se parece a algo que no está en el catálogo, de más a menos. */
+  function adivinar(dicho: string, sospechosos: Set<string>): { producto: Producto; nota: number; firme: boolean }[] {
+    const ps = trocear(dicho).filter((p) => !MUDAS.has(p.llana) && !UNEN.has(p.llana) && !ADJETIVOS.has(p.llana) && !ENVASES.has(p.llana));
+    const oidos = ps.map((p) => sonido(p.llana));
+    if (oidos.length === 0) return [];
+    const media = (de: string[], en: string[]) => de.reduce((n, a) => n + a.length * Math.max(...en.map((b) => (de === oidos ? parecido(a, b) : parecido(b, a)))), 0) / de.reduce((n, a) => n + a.length, 0);
+    return fichas
+      .map((f) => ({
+        producto: f.producto,
+        // Todas las palabras tienen que tener su pareja: «zumo de manzana» no son manzanas
+        firme: sospechosos.has(f.producto.id) || [...oidos.map((a) => Math.max(...f.sonidos.map((b) => parecido(a, b)))), ...f.sonidos.map((b) => Math.max(...oidos.map((a) => parecido(a, b))))].every((n) => n >= 0.6),
+        nota: (media(oidos, f.sonidos) + media(f.sonidos, oidos)) / 2 + (sospechosos.has(f.producto.id) ? 0.2 : 0),
+      }))
+      .filter((x) => x.nota >= 0.58)
+      .sort((a, b) => b.nota - a.nota || (veces.get(b.producto.id) ?? 0) - (veces.get(a.producto.id) ?? 0))
+      .slice(0, 4);
+  }
+
+  function leer(frase: string): { cosas: Cosa[]; raros: { dicho: string; cantidad: number | null; nivel: Nivel | null; minimo: number | null; sitio: number }[] } {
     const ps = trocear(frase);
     const cosas: Cosa[] = [];
-    const raros: string[] = [];
+    const raros: ReturnType<typeof leer>["raros"] = [];
     let cantidad: number | null = null;
     let nivel: Nivel | null = null;
     let minimo: number | null = null;
@@ -186,8 +230,9 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
     const soltarRaro = () => {
       while (raro.length > 0 && (MUDAS.has(raro[raro.length - 1].llana) || UNEN.has(raro[raro.length - 1].llana))) raro.pop();
       if (raro.length > 0) {
-        raros.push(raro.map((p) => p.texto.replace(/[^\p{L}\p{N}]+$/u, "")).join(" "));
+        raros.push({ dicho: raro.map((p) => p.texto.replace(/[^\p{L}\p{N}]+$/u, "")).join(" "), cantidad, nivel, minimo, sitio: cosas.length });
         cantidad = null;
+        minimo = null;
         if (!pegado) nivel = null;
       }
       raro = [];
@@ -277,6 +322,25 @@ export function prepararOido(catalogo: Producto[], veces: Map<string, number>) {
       i++;
     }
     soltarRaro();
+    return { cosas, raros };
+  }
+
+  return function entender(versiones: string | string[]): Entendido {
+    const leidas = [versiones].flat().map(leer);
+    const nota = (l: (typeof leidas)[number]) =>
+      l.cosas.reduce((n, c) => n + (c.opciones.length === 1 ? 2 : 1.7), 0) - l.raros.reduce((n, r) => n + trocear(r.dicho).filter((p) => !MUDAS.has(p.llana)).length, 0);
+    const mejor = leidas.reduce((a, b) => (nota(b) > nota(a) ? b : a));
+    const ya = new Set(mejor.cosas.flatMap((c) => c.opciones.map((o) => o.id)));
+    const sospechosos = new Set(leidas.flatMap((l) => l.cosas.flatMap((c) => c.opciones.map((o) => o.id))).filter((id) => !ya.has(id)));
+
+    const cosas = [...mejor.cosas];
+    const raros: Raro[] = [];
+    let colados = 0;
+    for (const { dicho, sitio, ...resto } of mejor.raros) {
+      const [primero, segundo, ...mas] = adivinar(dicho, sospechosos);
+      if (primero && primero.firme && primero.nota >= 0.82 && primero.nota - (segundo?.nota ?? 0) >= 0.1) cosas.splice(sitio + colados++, 0, { opciones: [primero.producto], oido: dicho, ...resto });
+      else raros.push({ dicho, parecidos: [primero, segundo, ...mas].filter(Boolean).slice(0, 3).map((x) => x.producto) });
+    }
     return { cosas, raros };
   };
 }

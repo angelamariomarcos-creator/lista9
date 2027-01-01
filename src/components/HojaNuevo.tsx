@@ -6,12 +6,12 @@ import { PASILLOS } from "@/lib/pasillos";
 import { createClient } from "@/lib/supabase";
 import type { Producto } from "@/lib/use-cesta";
 
-type Props = { nombre: string; boton?: string; onCreado: (p: Producto) => void; onCerrar: () => void };
+type Props = { nombre: string; boton?: string; enPasillo?: string; onCreado: (p: Producto) => void; onCerrar: () => void };
 
 /** Da de alta un producto que no estaba en el catálogo. */
-export default function HojaNuevo({ nombre, boton = "Añadir a la cesta", onCreado, onCerrar }: Props) {
+export default function HojaNuevo({ nombre, boton = "Añadir a la cesta", enPasillo = "", onCreado, onCerrar }: Props) {
   const [texto, setTexto] = useState(nombre);
-  const [pasillo, setPasillo] = useState("");
+  const [pasillo, setPasillo] = useState(enPasillo);
   const [precio, setPrecio] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");

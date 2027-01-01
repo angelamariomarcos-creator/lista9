@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Contador from "@/components/Contador";
 import Hoja from "@/components/Hoja";
 import HojaNuevo from "@/components/HojaNuevo";
-import { prepararOido } from "@/lib/dictado";
+import { prepararOido, type Raro } from "@/lib/dictado";
 import { leerCatalogo, leerVeces } from "@/lib/lecturas";
 import type { Producto } from "@/lib/use-cesta";
 import { MINIMO } from "@/lib/use-despensa";
@@ -12,8 +12,9 @@ import { useOido, type Problema } from "@/lib/use-oido";
 
 /** `acabado`: ha dicho que ya no queda. `minimo`: solo si lo ha dicho. */
 export type Dictado = { producto: Producto; cantidad: number; acabado: boolean; minimo?: number };
-type Apunte = Dictado & { opciones: Producto[] };
-type Borrador = { apuntes: Apunte[]; raros: string[] };
+/** `oido`: lo que entendió el micrófono, si Rex ha tenido que adivinar. */
+type Apunte = Dictado & { opciones: Producto[]; oido?: string };
+type Borrador = { apuntes: Apunte[]; raros: Raro[] };
 type Modo = "cesta" | "despensa";
 
 const TEXTOS = {
@@ -31,7 +32,8 @@ const PROBLEMAS: Record<Problema, string> = {
 function leerBorrador(modo: Modo): Borrador {
   try {
     const b = JSON.parse(localStorage.getItem(`lista9-dictado-${modo}`) ?? "null") as Borrador | null;
-    if (b) return b;
+    // Antes se guardaba solo lo dicho
+    if (b) return { ...b, raros: b.raros.map((r) => (typeof r === "string" ? { dicho: r, parecidos: [] } : r)) };
   } catch {}
   return { apuntes: [], raros: [] };
 }
@@ -57,8 +59,8 @@ type Props = { modo: Modo; onGuardar: (cosas: Dictado[]) => Promise<boolean>; on
 /** Se dice en voz alta, se repasa lo que ha entendido y se guarda todo de una vez. */
 export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
   const [catalogo, setCatalogo] = useState<{ productos: Producto[]; veces: Map<string, number> } | null>(null);
-  const [{ apuntes, raros }, setBorrador] = useState(() => leerBorrador(modo));
-  const [enEspera, setEnEspera] = useState<string[]>([]); // Dicho antes de tener el catálogo
+  const [{ apuntes, raros }, setBorrador] = useState(() => ({ ...leerBorrador(modo), raros: [] as Raro[] }));
+  const [enEspera, setEnEspera] = useState<string[][]>(() => leerBorrador(modo).raros.map((r) => [r.dicho])); // Dicho antes de tener el catálogo
   const [creando, setCreando] = useState<string | null>(null);
   const [escrito, setEscrito] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -75,9 +77,9 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
     });
   }
 
-  function apuntar(frase: string) {
-    if (!entender) return setEnEspera((prev) => [...prev, frase]);
-    const { cosas, raros: nuevosRaros } = entender(frase);
+  function apuntar(versiones: string[]) {
+    if (!entender) return setEnEspera((prev) => [...prev, versiones]);
+    const { cosas, raros: nuevosRaros } = entender(versiones);
     setError("");
     cambiar((b) => {
       let lista = b.apuntes;
@@ -86,15 +88,15 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
         const acabado = c.nivel === "casi_sin";
         const cuantos = modo === "despensa" && acabado ? 0 : (c.cantidad ?? (modo === "despensa" && c.nivel === "suficiente" ? 2 : null));
         const apunte: Apunte = ya
-          ? { ...ya, cantidad: cuantos ?? ya.cantidad, acabado, minimo: c.minimo ?? ya.minimo }
-          : { producto: c.opciones[0], opciones: c.opciones, cantidad: cuantos ?? 1, acabado, minimo: c.minimo ?? undefined };
+          ? { ...ya, cantidad: cuantos ?? ya.cantidad, acabado, minimo: c.minimo ?? ya.minimo, oido: c.oido }
+          : { producto: c.opciones[0], opciones: c.opciones, cantidad: cuantos ?? 1, acabado, minimo: c.minimo ?? undefined, oido: c.oido };
         lista = [apunte, ...lista.filter((a) => a !== ya)];
       }
-      return { apuntes: lista, raros: [...new Set([...nuevosRaros, ...b.raros])] };
+      return { apuntes: lista, raros: [...nuevosRaros, ...b.raros.filter((r) => !nuevosRaros.some((n) => n.dicho === r.dicho))] };
     });
   }
 
-  const { escuchando, oyendo, problema, empezar, parar } = useOido(apuntar);
+  const { escuchando, listo, oyendo, problema, empezar, parar } = useOido(apuntar);
 
   useEffect(() => {
     empezar();
@@ -116,7 +118,7 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
 
   const retocar = (id: string, cambio: Partial<Apunte>) => cambiar((b) => ({ ...b, apuntes: b.apuntes.map((a) => (a.producto.id === id ? { ...a, ...cambio } : a)) }));
   const quitar = (id: string) => cambiar((b) => ({ ...b, apuntes: b.apuntes.filter((a) => a.producto.id !== id) }));
-  const olvidar = (raro: string) => cambiar((b) => ({ ...b, raros: b.raros.filter((r) => r !== raro) }));
+  const olvidar = (raro: string) => cambiar((b) => ({ ...b, raros: b.raros.filter((r) => r.dicho !== raro) }));
 
   function elegir(id: string, producto: Producto) {
     cambiar((b) => ({
@@ -126,19 +128,23 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
   }
 
   function estrenar(p: Producto) {
-    const raro = creando;
     setCreando(null);
     setCatalogo((prev) => prev && { ...prev, productos: [...prev.productos.filter((x) => x.id !== p.id), p] });
+    if (creando !== null) acertar(creando, p);
+  }
+
+  /** Lo que no se había entendido era esto. */
+  function acertar(dicho: string, p: Producto) {
     cambiar((b) => ({
-      apuntes: [{ producto: p, opciones: [p], cantidad: 1, acabado: false }, ...b.apuntes.filter((a) => a.producto.id !== p.id)],
-      raros: b.raros.filter((r) => r !== raro),
+      apuntes: b.apuntes.some((a) => a.producto.id === p.id) ? b.apuntes : [{ producto: p, opciones: [p], cantidad: 1, acabado: false }, ...b.apuntes],
+      raros: b.raros.filter((r) => r.dicho !== dicho),
     }));
   }
 
   function escribir(e: FormEvent) {
     e.preventDefault();
     if (!escrito.trim()) return;
-    apuntar(escrito);
+    apuntar([escrito]);
     setEscrito("");
   }
 
@@ -166,13 +172,13 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
           onClick={escuchando ? parar : empezar}
           aria-pressed={escuchando}
           aria-label={escuchando ? "Dejar de escuchar" : "Escuchar"}
-          className={`flex size-[76px] flex-none items-center justify-center rounded-full border-2 border-tinta ${escuchando ? "escucha bg-carro text-white" : "bg-mostaza"}`}
+          className={`flex size-[76px] flex-none items-center justify-center rounded-full border-2 border-tinta ${escuchando ? `bg-carro text-white ${listo ? "escucha" : "opacity-50"}` : "bg-mostaza"}`}
         >
           <Micro size={36} />
         </button>
         <div aria-live="polite" className="min-w-0 flex-1">
-          <p className="font-rex text-xl/[24px] font-bold">{escuchando ? (oyendo ? "Oigo..." : "Te escucho") : "Toca para hablar"}</p>
-          <p className="mt-0.5 text-[16px]/[21px] text-gris [overflow-wrap:anywhere]">{oyendo || (n === 0 ? `Di algo como ${textos.ejemplo}` : "Sigue diciendo cosas, sin prisa.")}</p>
+          <p className="font-rex text-xl/[24px] font-bold">{escuchando ? (oyendo ? "Oigo..." : listo ? "Te escucho" : "Un segundo...") : "Toca para hablar"}</p>
+          <p className="mt-0.5 text-[16px]/[21px] text-gris [overflow-wrap:anywhere]">{oyendo || (n === 0 ? `Di algo como ${textos.ejemplo}` : "Di varias cosas seguidas. Si sale «Un segundo», espera.")}</p>
         </div>
       </div>
 
@@ -186,32 +192,16 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
         </form>
       )}
 
-      {raros.length > 0 && (
-        <section className="mt-5">
-          <h3 className="font-rex text-lg font-bold">Esto no lo tengo</h3>
-          <ul className="mt-1 grid gap-2">
-            {raros.map((r) => (
-              <li key={r} className="flex items-center gap-2 rounded-2xl bg-papel py-1 pl-3.5 pr-1">
-                <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{r}</span>
-                <button onClick={() => { parar(); setCreando(r); }} aria-label={`Crear ${r}`} className="h-11 flex-none rounded-full border-2 border-tinta bg-white px-4 font-rex font-bold">
-                  Crear
-                </button>
-                <Fuera etiqueta={`Olvidar ${r}`} onClick={() => olvidar(r)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {n > 0 && (
         <ul className="mt-5 grid gap-2" aria-label="Lo que he apuntado">
-          {apuntes.map(({ producto: p, opciones, cantidad, minimo, acabado }) => (
+          {apuntes.map(({ producto: p, opciones, cantidad, minimo, acabado, oido }) => (
             <li key={p.id} className="rounded-2xl bg-papel py-1.5 pl-3 pr-1">
               <div className="flex min-h-12 items-center gap-2.5">
                 <span aria-hidden="true" className="text-[26px]">{p.emoji}</span>
                 <span className="min-w-0 flex-1 text-[17px]/[21px] font-semibold">
                   {p.nombre}
                   {modo === "despensa" && minimo !== undefined && <span className="block text-sm font-normal text-gris">Mínimo {minimo}</span>}
+                  {oido && <span className="block text-sm font-normal text-gris">Oí «{oido}»</span>}
                   {modo === "cesta" && acabado && <span className="block text-sm font-normal text-gris">En casa no queda</span>}
                 </span>
                 <Contador valor={cantidad} etiqueta={p.nombre} min={modo === "cesta" ? 1 : 0} falta={modo === "despensa" && cantidad < (minimo ?? MINIMO)} onCambiar={(c) => retocar(p.id, { cantidad: c ?? 0 })} />
@@ -232,16 +222,57 @@ export default function HojaDictar({ modo, onGuardar, onCerrar }: Props) {
         </ul>
       )}
 
+      {raros.length > 0 && (
+        <section className="mt-5" aria-label="Sin entender">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-rex text-lg font-bold">Esto no lo he pillado</h3>
+            {raros.length > 1 && (
+              <button onClick={() => cambiar((b) => ({ ...b, raros: [] }))} className="h-11 px-2 font-semibold text-gris underline">
+                Quitar todo
+              </button>
+            )}
+          </div>
+          <ul className="mt-1 grid gap-2">
+            {raros.map(({ dicho, parecidos }) => (
+              <li key={dicho} className="rounded-2xl bg-papel pb-2 pl-3.5 pr-1">
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">«{dicho}»</span>
+                  <Fuera etiqueta={`Olvidar ${dicho}`} onClick={() => olvidar(dicho)} />
+                </div>
+                <div className="flex flex-wrap gap-1.5 pr-2">
+                  {parecidos.map((p) => (
+                    <button key={p.id} onClick={() => acertar(dicho, p)} className="h-11 rounded-full border-2 border-tinta bg-mostaza px-3 text-[15px] font-semibold">
+                      {p.emoji} {p.nombre}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => {
+                      parar();
+                      setCreando(dicho);
+                    }}
+                    aria-label={`Crear ${dicho}`}
+                    className="h-11 rounded-full border-2 border-linea bg-white px-3 text-[15px] font-semibold"
+                  >
+                    {parecidos.length > 0 ? "Es otra cosa" : "Crear producto"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {error && <p role="alert" className="mt-4 font-semibold text-carro-oscuro">{error}</p>}
       {n > 0 && (
         <div className="sticky -bottom-[calc(1.5rem+env(safe-area-inset-bottom))] -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-3 bg-white pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2">
+          {raros.length > 0 && <p className="mb-1.5 text-center text-[15px] text-gris">{raros.length === 1 ? "1 cosa sin pillar, al final de la lista" : `${raros.length} cosas sin pillar, al final de la lista`}</p>}
           <button onClick={guardar} disabled={guardando || oyendo !== ""} className="h-[58px] w-full rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold disabled:bg-papel">
             {guardando ? "Guardando..." : oyendo ? "Te estoy oyendo..." : modo === "cesta" ? `Echar ${cosas} a la cesta` : `Guardar ${cosas} en la despensa`}
           </button>
         </div>
       )}
     </Hoja>
-      {creando !== null && <HojaNuevo nombre={creando.charAt(0).toUpperCase() + creando.slice(1, 40)} boton="Crear y apuntar" onCreado={estrenar} onCerrar={() => setCreando(null)} />}
+      {creando !== null && <HojaNuevo nombre={creando.charAt(0).toUpperCase() + creando.slice(1, 40)} boton="Crear y apuntar" enPasillo={modo === "despensa" ? "Despensa" : ""} onCreado={estrenar} onCerrar={() => setCreando(null)} />}
     </>
   );
 }

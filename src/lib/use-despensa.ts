@@ -57,10 +57,31 @@ export function useDespensa() {
     return guardado;
   }
 
+  /** Apunta muchas cosas de golpe. */
+  function ponerVarios(cosas: { producto: { id: string; nombre: string; emoji: string }; nivel: Nivel }[]): Promise<boolean> {
+    const guardado = cola.current.then(async () => {
+      const { error } = await createClient()
+        .from("despensa")
+        .upsert(cosas.map((c) => ({ product_id: c.producto.id, family_id: FAMILY_ID, estado: c.nivel })), { onConflict: "family_id,product_id" });
+      if (error) {
+        console.error("Error al guardar la despensa:", error);
+        return false;
+      }
+      const ids = new Set(cosas.map((c) => c.producto.id));
+      setLineas((prev) => [
+        ...cosas.map(({ producto: { id, nombre, emoji }, nivel }) => ({ id, product_id: id, estado: nivel, products: { nombre, emoji } })),
+        ...prev.filter((l) => !ids.has(l.product_id)),
+      ]);
+      return true;
+    });
+    cola.current = guardado;
+    return guardado;
+  }
+
   /** Espera a que esté guardado todo lo que se ha tocado. */
   const esperar = () => cola.current;
 
-  return { lineas, cargando, ponerNivel, esperar };
+  return { lineas, cargando, ponerNivel, ponerVarios, esperar };
 }
 
 async function leer(): Promise<LineaDespensa[] | null> {

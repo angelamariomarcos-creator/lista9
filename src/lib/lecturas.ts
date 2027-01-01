@@ -13,5 +13,14 @@ export const leerFavoritos = () => createClient().from("favoritos").select("prod
 export const leerDespensa = (familia: string) =>
   createClient().from("despensa").select("id, product_id, estado, products(nombre, emoji)").eq("family_id", familia).order("creado_en", { ascending: false });
 
+/** Cuántas veces se ha comprado cada cosa, para acertar cuando alguien dice «leche» a secas. */
+export async function leerVeces(): Promise<Map<string, number>> {
+  const veces = new Map<string, number>();
+  const { data, error } = await createClient().from("historial_compras").select("product_id").order("fecha", { ascending: false }).limit(500);
+  if (error) console.error("Error al mirar lo que se compra más:", error);
+  for (const { product_id } of data ?? []) if (product_id) veces.set(product_id, (veces.get(product_id) ?? 0) + 1);
+  return veces;
+}
+
 export const leerPlatos = () =>
   createClient().from("platos").select("id, nombre, emoji, ultima_vez, plato_productos(products(id, nombre, emoji, categoria, precio))").order("nombre");

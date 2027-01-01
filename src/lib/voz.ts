@@ -84,6 +84,9 @@ export function decir(frase: string | null | undefined) {
   sonar(archivoDe(frase));
 }
 
+/** Corta a Rex a media frase: si sigue hablando, el micrófono lo escucha a él. */
+export const callar = () => audio?.pause();
+
 /** El iPhone solo deja sonar lo que nace de un toque: el primero deja el altavoz listo para después. */
 function prepararAltavoz() {
   if (preparado || !estaActiva()) return;

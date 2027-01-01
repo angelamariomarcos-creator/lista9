@@ -103,6 +103,12 @@ html:not([data-android]) .solo-android {
   }
 }
 
+@keyframes escucha {
+  to {
+    box-shadow: 0 0 0 14px rgb(217 54 30 / 0);
+  }
+}
+
 @keyframes bocadillo {
   from {
     transform: scale(0.85);
@@ -119,6 +125,10 @@ html:not([data-android]) .solo-android {
   }
   .rex-ojos {
     animation: rex-parpadea 4.7s linear infinite;
+  }
+  .escucha {
+    box-shadow: 0 0 0 0 rgb(217 54 30 / 0.5);
+    animation: escucha 1.3s ease-out infinite;
   }
   .bocadillo {
     animation: bocadillo 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);

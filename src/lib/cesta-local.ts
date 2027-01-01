@@ -289,6 +289,8 @@ export async function enviar(): Promise<void> {
 export function olvidarCesta() {
   try {
     localStorage.removeItem(CLAVE_BASE);
+    localStorage.removeItem("lista9-dictado-cesta");
+    localStorage.removeItem("lista9-dictado-despensa");
     clavesDeCola().forEach((clave) => localStorage.removeItem(clave));
   } catch {}
   estado = null;

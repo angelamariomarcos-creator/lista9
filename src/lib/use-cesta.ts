@@ -53,6 +53,14 @@ export function useCesta(canal: string) {
     return /[.!?…]$/.test(r.dato) ? r.dato : `${r.dato}.`;
   }
 
+  /** Echa varias unidades de una vez. Se ve al momento, aunque se guarde después. */
+  function anadirVarios(p: Producto, cantidad: number): Promise<string | null> {
+    const frase = anadir(p);
+    const l = verCesta().lineas.find((x) => x.product_id === p.id && !x.comprado);
+    if (cantidad > 1 && l) hacer({ tipo: "cantidad", linea: { id: l.id, product_id: p.id }, cantidad: Math.min(99, l.cantidad + cantidad - 1) });
+    return frase;
+  }
+
   const ref = (id: string) => ({ id, product_id: lineas.find((l) => l.id === id)?.product_id ?? "" });
 
   const quitar = async (id: string) => bien(await hacer({ tipo: "quitar", lineas: [ref(id)] }));
@@ -78,5 +86,5 @@ export function useCesta(canal: string) {
   const total = lineas.reduce((acc, l) => acc + Number(l.products?.precio ?? 0) * l.cantidad, 0);
   const cargando = base === null && lineas.length === 0 && !sinRed;
   const fallo = base === null && sinRed;
-  return { lineas, cargando, fallo, total, cargar: recargar, anadir, quitar, cambiarCantidad, marcar, vaciar, terminar };
+  return { lineas, cargando, fallo, total, cargar: recargar, anadir, anadirVarios, quitar, cambiarCantidad, marcar, vaciar, terminar };
 }

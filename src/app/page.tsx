@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Bocadillo from "@/components/Bocadillo";
 import BotonVoz from "@/components/BotonVoz";
 import DibujoPasillo from "@/components/DibujoPasillo";
+import HojaDictar, { Micro, type Dictado } from "@/components/HojaDictar";
 import HojaNuevo from "@/components/HojaNuevo";
 import ListaProductos from "@/components/ListaProductos";
 import Rex from "@/components/Rex";
@@ -26,6 +27,7 @@ export default function Inicio() {
   const [sugerencias, setSugerencias] = useState<Sugerencia[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [creando, setCreando] = useState(false);
+  const [dictando, setDictando] = useState(false);
 
   useEffect(() => {
     leerCatalogo()
@@ -60,6 +62,13 @@ export default function Inicio() {
     await anadirSugerencia(p);
   }
 
+  async function echarDictado(cosas: Dictado[]) {
+    const frases = await Promise.all(cosas.map((c) => cesta.anadirVarios(c.producto, c.cantidad)));
+    const ultima = frases.filter(Boolean).pop() ?? null;
+    if (!frases.includes(null)) decir(ultima);
+    setRespuesta(frases.includes(null) ? "Algo no ha entrado en la cesta. Échale un ojo." : (ultima ?? ""));
+  }
+
   const dice = respuesta || frases.inicio;
 
   return (
@@ -86,7 +95,8 @@ export default function Inicio() {
       </header>
 
       <div className="ancho px-5">
-        <label className="relative z-10 -mt-7 flex h-[54px] items-center gap-2.5 rounded-full border-2 border-tinta bg-white px-4">
+        <div className="relative z-10 -mt-7 flex h-[54px] items-center rounded-full border-2 border-tinta bg-white pl-4 pr-[3px]">
+          <label className="flex h-full min-w-0 flex-1 items-center gap-2.5">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
             <path d="M16.5 16.5 L21 21" />
@@ -99,7 +109,11 @@ export default function Inicio() {
             placeholder="¿Qué falta en casa?"
             className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-gris"
           />
-        </label>
+          </label>
+          <button onClick={() => setDictando(true)} aria-label="Dictar la compra" title="Dictar la compra" className="ml-1 flex size-11 flex-none items-center justify-center rounded-full border-2 border-tinta bg-mostaza">
+            <Micro />
+          </button>
+        </div>
 
         {texto ? (
           <section className="mt-5" aria-label="Resultados">
@@ -192,6 +206,7 @@ export default function Inicio() {
         )}
       </div>
 
+      {dictando && <HojaDictar modo="cesta" onGuardar={async (c) => { void echarDictado(c); return true; }} onCerrar={() => setDictando(false)} />}
       {creando && <HojaNuevo nombre={busqueda.trim()} onCreado={estrenar} onCerrar={() => setCreando(false)} />}
 
       <div className="pie-fijo z-20 px-5 pb-3 xl:hidden">

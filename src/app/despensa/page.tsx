@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import BarrasNivel from "@/components/BarrasNivel";
 import Bocadillo from "@/components/Bocadillo";
 import BotonVoz from "@/components/BotonVoz";
+import HojaDictar, { Micro, type Dictado } from "@/components/HojaDictar";
 import HojaNivel from "@/components/HojaNivel";
 import Rex from "@/components/Rex";
 import { notificarSeAcaba } from "@/lib/notificar";
@@ -14,9 +15,10 @@ import { NIVELES, leerDudas, useDespensa, type Duda, type LineaDespensa, type Ni
 import { decir } from "@/lib/voz";
 
 export default function DespensaPage() {
-  const { lineas, cargando, ponerNivel } = useDespensa();
+  const { lineas, cargando, ponerNivel, ponerVarios } = useDespensa();
   const cesta = useCesta("cesta-despensa");
   const [abierta, setAbierta] = useState<LineaDespensa | null>(null);
+  const [dictando, setDictando] = useState(false);
   const [anadiendo, setAnadiendo] = useState(false);
   const [respuesta, setRespuesta] = useState("");
   const [dudas, setDudas] = useState<Duda[]>([]);
@@ -40,6 +42,13 @@ export default function DespensaPage() {
     const bien = await ponerNivel(id, nivel);
     if (!bien) setRespuesta("No se ha guardado. Prueba otra vez.");
     else if (nivel === "casi_sin" && antes !== nivel) notificarSeAcaba(id, nombre);
+  }
+
+  async function guardarDictado(cosas: Dictado[]): Promise<boolean> {
+    if (!(await ponerVarios(cosas))) return false;
+    setRespuesta(cosas.length === 1 ? "Apuntado. Una cosa menos que recordar." : `${cosas.length} cosas apuntadas. Yo sí que tengo memoria.`);
+    leerDudas().then(setDudas);
+    return true;
   }
 
   async function anadirTodo() {
@@ -76,9 +85,20 @@ export default function DespensaPage() {
       <div className="ancho px-5 pt-5">
         {cargando && <p className="py-10 text-center text-gris">Abriendo el armario...</p>}
         {!cargando && lineas.length === 0 && (
-          <Link href="/despensa/inventario" className="flex h-[58px] items-center justify-center rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
-            Hacer inventario
-          </Link>
+          <p className="mx-auto mb-4 max-w-md text-center text-gris">Abre la nevera y los armarios y ve diciendo lo que ves. Rex lo apunta.</p>
+        )}
+        {!cargando && (
+          <div className="mx-auto mb-8 flex max-w-md flex-col gap-2.5">
+            <button onClick={() => setDictando(true)} className="flex h-[58px] items-center justify-center gap-2.5 rounded-[18px] border-2 border-tinta bg-mostaza font-rex text-xl font-extrabold">
+              <Micro />
+              Dictar lo que hay
+            </button>
+            {lineas.length === 0 && (
+              <Link href="/despensa/inventario" className="flex h-[52px] items-center justify-center rounded-[18px] border-2 border-tinta bg-white font-rex text-lg font-bold">
+                Hacer inventario a mano
+              </Link>
+            )}
+          </div>
         )}
         {dudas.length > 0 && (
           <section className="mb-8">
@@ -146,6 +166,8 @@ export default function DespensaPage() {
           </Link>
         )}
       </div>
+
+      {dictando && <HojaDictar modo="despensa" onGuardar={guardarDictado} onCerrar={() => setDictando(false)} />}
 
       {abierta && (
         <HojaNivel

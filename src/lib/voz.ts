@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 
 const CLAVE = "rex-habla";
-const SALUDO = "Vale, hablo. Luego no digáis que no avisé.";
 const SILENCIO = "/voz/silencio.mp3";
 
 let activa: boolean | null = null; // null: aún no se ha mirado lo que recuerda este móvil
@@ -102,7 +101,7 @@ function alternar() {
   } catch {
     // Sin memoria en el navegador, vale hasta que se cierre
   }
-  if (activa) decir(SALUDO);
+  if (activa) prepararAltavoz();
   else audio?.pause();
   oyentes.forEach((avisar) => avisar());
 }
